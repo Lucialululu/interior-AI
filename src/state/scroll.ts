@@ -7,25 +7,60 @@ import { config } from '../scene/scene.config'
 export const scroll = {
   target: 0,
   current: 0,
-  velocity: 0, // cards per second (smoothed)
-  lastInput: 0, // performance.now() seconds of last input
+  velocity: 0, // cards per second
+  lastInput: -Infinity, // performance.now() seconds of last input
+  /** card we last came to rest on; settling is decided relative to this */
+  rest: 0,
+  /** true while a finger or mouse button holds the spine */
+  held: false,
   min: -Infinity,
   max: Infinity,
 }
 
-export function nudge(delta: number) {
-  scroll.target = Math.min(scroll.max, Math.max(scroll.min, scroll.target + delta))
-  scroll.lastInput = performance.now() / 1000
+const clampTarget = (v: number) => Math.min(scroll.max, Math.max(scroll.min, v))
+
+export function jumpTo(v: number) {
+  scroll.target = scroll.current = v
+  scroll.rest = Math.round(v)
+  scroll.velocity = 0
+  settled = true
 }
 
-/** Frame-rate independent damping toward target, then settle on nearest integer. */
+let settled = true
+
+export function nudge(delta: number) {
+  scroll.target = clampTarget(scroll.target + delta)
+  settled = false
+  // the long tail of trackpad inertia should not hold off settling
+  if (Math.abs(delta) > 0.004) scroll.lastInput = performance.now() / 1000
+}
+
+/** Whole-card step from the keyboard: always lands on a card. */
+export function stepCard(dir: number) {
+  scroll.target = scroll.rest = clampTarget(Math.round(scroll.target) + dir)
+  settled = true
+}
+
+/**
+ * Critically damped spring toward the target, so motion eases in as well as
+ * out, then a soft settle. A small push commits to the next card instead of
+ * being pulled back.
+ */
 export function stepScroll(dt: number) {
-  const now = performance.now() / 1000
-  if (now - scroll.lastInput > config.scroll.snapDelay) {
-    scroll.target += (Math.round(scroll.target) - scroll.target) * (1 - Math.exp(-4 * dt))
+  if (dt <= 0) return
+  const c = config.scroll
+  if (!settled && !scroll.held && performance.now() / 1000 - scroll.lastInput > c.snapDelay) {
+    const moved = scroll.target - scroll.rest
+    const cards = Math.floor(Math.abs(moved) + 1 - c.commit)
+    scroll.rest = clampTarget(scroll.rest + Math.sign(moved) * cards)
+    scroll.target = scroll.rest
+    settled = true
   }
-  const prev = scroll.current
-  scroll.current += (scroll.target - scroll.current) * (1 - Math.exp(-config.scroll.damping * dt))
-  const v = dt > 0 ? (scroll.current - prev) / dt : 0
-  scroll.velocity += (v - scroll.velocity) * (1 - Math.exp(-10 * dt))
+  // exact critically damped step: stable and identical at any frame rate
+  const w = 2 / c.smoothTime
+  const x = scroll.current - scroll.target
+  const e = Math.exp(-w * dt)
+  const k = (scroll.velocity + w * x) * dt
+  scroll.current = scroll.target + (x + k) * e
+  scroll.velocity = (scroll.velocity - w * k) * e
 }

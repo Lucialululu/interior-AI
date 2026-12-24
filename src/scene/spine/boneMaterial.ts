@@ -24,6 +24,10 @@ export type BoneUniforms = {
   uCavity: { value: number }
   uBodyTint: { value: THREE.Color }
   uBump: { value: number }
+  uPatchCool: { value: THREE.Color }
+  uPatchWarm: { value: THREE.Color }
+  uPatch: { value: number }
+  uGlitter: { value: number }
 }
 
 export function createBoneMaterial(instanced: boolean) {
@@ -40,6 +44,10 @@ export function createBoneMaterial(instanced: boolean) {
     uCavity: { value: s.cavity },
     uBodyTint: { value: new THREE.Color(s.bodyTint) },
     uBump: { value: s.bump },
+    uPatchCool: { value: new THREE.Color(s.patchCool) },
+    uPatchWarm: { value: new THREE.Color(s.patchWarm) },
+    uPatch: { value: s.patchStrength },
+    uGlitter: { value: s.glitter },
   }
 
   const mat = new THREE.MeshPhysicalMaterial({
@@ -115,6 +123,10 @@ uniform float uRimStrength;
 uniform float uCavity;
 uniform vec3 uBodyTint;
 uniform float uBump;
+uniform vec3 uPatchCool;
+uniform vec3 uPatchWarm;
+uniform float uPatch;
+uniform float uGlitter;
 varying vec4 vBone;
 varying vec3 vBoneWorld;
 varying vec3 vBoneLocal;
@@ -202,9 +214,43 @@ roughnessFactor = mix(roughnessFactor, 0.62, boneMatte);
 {
   vec3 vdir = normalize(vViewPosition);
   float fres = pow(1.0 - clamp(dot(normal, vdir), 0.0, 1.0), uRimPower);
-  float side = smoothstep(-0.6, 0.6, normal.x + 0.35 * vnoise3(vBoneWorld * 0.8));
-  vec3 rim = mix(uRimA, uRimB, side);
-  totalEmissiveRadiance += rim * fres * uRimStrength * boneAO;
+  // three-way rim palette driven by slow spatial noise: teal / violet / magenta
+  float rn2 = vnoise3(vBoneWorld * 0.55 + vec3(0.0, uTime * 0.02, 0.0)) * 0.5 + 0.5;
+  vec3 violet = vec3(0.42, 0.25, 1.0);
+  vec3 rim = rn2 < 0.5 ? mix(uRimA, violet, smoothstep(0.15, 0.5, rn2)) : mix(violet, uRimB, smoothstep(0.5, 0.85, rn2));
+  float edge = 1.0 - clamp(dot(normal, vdir), 0.0, 1.0);
+  float drift = vnoise3(vBoneLocal * 1.7 + vec3(0.0, uTime * 0.06, 0.0));
+  float drift2 = vnoise3(vBoneLocal * 2.3 + vec3(5.0, -uTime * 0.05, 2.0));
+  // thin bright contour, broken up along its length
+  float contour = smoothstep(0.74, 0.92, edge) * (0.45 + 0.55 * smoothstep(-0.3, 0.4, drift2));
+  totalEmissiveRadiance += rim * (fres * 0.6 + contour * 0.55) * uRimStrength * boneAO;
+
+  // soft-edged film patches: cool where the form turns up, warm where it turns down
+  float cool = smoothstep(0.8, 1.12, dot(normal, normalize(vec3(-0.6, 0.62, 0.5))) + drift * 0.38);
+  float warm = smoothstep(0.74, 1.1, dot(normal, normalize(vec3(0.35, -0.72, 0.6))) + drift2 * 0.38);
+  // warm light from below, cool from above, matching the coral
+  float low = smoothstep(2.6, -2.6, vBoneWorld.y);
+  // colour runs through each patch: violet edge, saturated middle, pale core
+  float hueSlide = smoothstep(-0.18, 0.22, drift2 - drift * 0.6);
+  vec3 coolCol = mix(violet, mix(uPatchCool, uPatchWarm, hueSlide * 0.9), smoothstep(0.1, 0.6, cool));
+  vec3 warmCol = mix(violet, mix(uPatchWarm, uPatchCool, hueSlide * 0.75), smoothstep(0.1, 0.6, warm));
+  vec3 film = coolCol * cool * mix(1.0, 0.5, low) + warmCol * warm * mix(0.65, 0.9, low);
+  film += vec3(0.75, 0.85, 1.0) * (pow(cool, 6.0) * 0.16 + pow(warm, 6.0) * 0.08);
+  float grain = 0.72 + 0.28 * vnoise3(vBoneLocal * 34.0);
+  float process = 0.35 + 0.65 * smoothstep(0.0, 0.35, vBone.g);
+  totalEmissiveRadiance += film * uPatch * grain * process * boneAO;
+
+  // bodies: granular, glittering bone
+  float onBody = 1.0 - smoothstep(0.0, 0.3, vBone.g);
+  vec3 cell = floor(vBoneLocal * 46.0);
+  float seed = hash13(cell + 3.7);
+  float twinkle = 0.6 + 0.4 * sin(seed * 60.0 + uTime * 0.7 + dot(vdir, vec3(19.0, 23.0, 7.0)));
+  float speck = pow(hash13(cell), 5.0) * twinkle;
+  float mottled = smoothstep(-0.35, 0.5, fbm3(vBoneLocal * 3.2));
+  vec3 dustCol = mix(mix(uPatchCool, violet, 0.6), uPatchWarm * vec3(0.9, 0.55, 0.85), low);
+  dustCol = mix(dustCol, vec3(1.0, 0.72, 0.45), step(0.9, seed) * low);
+  float lit = 0.25 + 0.75 * clamp(dot(normal, normalize(vec3(0.25, 0.3, 0.85))), 0.0, 1.0);
+  totalEmissiveRadiance += dustCol * (0.07 + 1.3 * speck) * mottled * lit * onBody * uGlitter * boneAO;
 }
 `,
       )
@@ -224,6 +270,10 @@ roughnessFactor = mix(roughnessFactor, 0.62, boneMatte);
     uniforms.uCavity.value = c.cavity
     uniforms.uBodyTint.value.set(c.bodyTint)
     uniforms.uBump.value = c.bump
+    uniforms.uPatchCool.value.set(c.patchCool)
+    uniforms.uPatchWarm.value.set(c.patchWarm)
+    uniforms.uPatch.value = c.patchStrength
+    uniforms.uGlitter.value = c.glitter
     mat.iridescenceThicknessMinimum = c.filmMin
     mat.iridescenceThicknessMaximum = c.filmMax
     mat.color.set(c.color)

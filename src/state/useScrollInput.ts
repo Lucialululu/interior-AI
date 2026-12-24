@@ -1,0 +1,63 @@
+import { useEffect } from 'react'
+import { config } from '../scene/scene.config'
+import { nudge, scroll, stepCard } from './scroll'
+
+/** Placeholder input: wheel / trackpad, vertical touch or mouse drag (with throw), arrow keys. */
+export function useScrollInput() {
+  useEffect(() => {
+    let pointer = -1
+    let lastY = 0
+    let lastT = 0
+    let speed = 0 // px per second, smoothed
+    const onWheel = (e: WheelEvent) => {
+      if (e.ctrlKey || (e.target as HTMLElement).closest('[id^="leva"]')) return
+      e.preventDefault()
+      const dy = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY
+      nudge(dy * config.scroll.wheelSpeed)
+    }
+    const onDown = (e: PointerEvent) => {
+      if (pointer !== -1 || !(e.target instanceof HTMLCanvasElement)) return
+      pointer = e.pointerId
+      scroll.held = true
+      lastY = e.clientY
+      lastT = e.timeStamp
+      speed = 0
+    }
+    const onMove = (e: PointerEvent) => {
+      if (e.pointerId !== pointer) return
+      const dy = lastY - e.clientY
+      const dt = Math.max(1, e.timeStamp - lastT) / 1000
+      speed += (dy / dt - speed) * 0.35
+      nudge(dy * config.scroll.dragSpeed)
+      lastY = e.clientY
+      lastT = e.timeStamp
+    }
+    const onUp = (e: PointerEvent) => {
+      if (e.pointerId !== pointer) return
+      pointer = -1
+      scroll.held = false
+      // throw: carry the release speed, unless the pointer had stopped first
+      if (e.timeStamp - lastT < 80) nudge(speed * config.scroll.dragSpeed * config.scroll.throwTime)
+    }
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.target as HTMLElement).closest('input, textarea')) return
+      if (e.key === 'ArrowDown' || e.key === 'ArrowRight') stepCard(1)
+      if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') stepCard(-1)
+    }
+    window.addEventListener('wheel', onWheel, { passive: false })
+    window.addEventListener('pointerdown', onDown)
+    window.addEventListener('pointermove', onMove)
+    window.addEventListener('pointerup', onUp)
+    window.addEventListener('pointercancel', onUp)
+    window.addEventListener('keydown', onKey)
+    return () => {
+      scroll.held = false
+      window.removeEventListener('wheel', onWheel)
+      window.removeEventListener('pointerdown', onDown)
+      window.removeEventListener('pointermove', onMove)
+      window.removeEventListener('pointerup', onUp)
+      window.removeEventListener('pointercancel', onUp)
+      window.removeEventListener('keydown', onKey)
+    }
+  }, [])
+}

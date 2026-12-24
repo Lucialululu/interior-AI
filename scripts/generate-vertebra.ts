@@ -14,6 +14,8 @@
  * Run: npm run gen:vertebra
  */
 import { Document, NodeIO } from '@gltf-transform/core'
+import { simplify, weld } from '@gltf-transform/functions'
+import { MeshoptSimplifier } from 'meshoptimizer'
 import { mkdirSync } from 'node:fs'
 
 type V3 = [number, number, number]
@@ -103,7 +105,7 @@ const CANAL: V3 = [0, 0.02, 1.42]
 function sdBody(px: number, py: number, pz: number): number {
   // Kidney-shaped cylinder: wider laterally, waisted in the middle, flared rims.
   const t = clamp(py / BODY_H, -1, 1)
-  const waist = 0.86 + 0.14 * t * t * t * t
+  const waist = 0.76 + 0.24 * Math.pow(Math.abs(t), 2.6)
   const sx = 1.16
   const qx = px / sx, qz = pz
   // flatten the posterior face so the canal sits snug behind it
@@ -145,8 +147,8 @@ function sdVertebra(px: number, py: number, pz: number): number {
   const fy = 1.9 // flatten vertically: blade-like cross-section
   const tp = sdChain(
     ax, py * fy, pz,
-    [[0.6, 0.12 * fy, 1.4], [1.15, 0.28 * fy, 1.62], [1.7, 0.4 * fy, 1.92], [2.2, 0.56 * fy, 2.22]],
-    [0.42, 0.32, 0.22, 0.1],
+    [[0.6, 0.1 * fy, 1.4], [1.05, 0.2 * fy, 1.62], [1.48, 0.38 * fy, 1.92], [1.8, 0.66 * fy, 2.16]],
+    [0.46, 0.4, 0.33, 0.2],
     0.14,
   ) / fy
   d = smin(d, tp, 0.22)
@@ -164,11 +166,11 @@ function sdVertebra(px: number, py: number, pz: number): number {
   const bx = px * bxk // compress in x -> blade
   const sp = sdChain(
     bx, py, pz,
-    [[0, 0.14, 1.95], [0, -0.12, 2.45], [0, -0.5, 2.95], [0, -0.86, 3.3]],
-    [0.5, 0.42, 0.4, 0.42],
+    [[0, 0.14, 1.95], [0, -0.04, 2.4], [0, -0.32, 2.82], [0, -0.78, 3.12]],
+    [0.52, 0.42, 0.34, 0.24],
     0.14,
   ) / bxk
-  const spTip = sdSphere(bx, py, pz, [0, -0.92, 3.34], 0.44) / bxk
+  const spTip = sdSphere(bx, py, pz, [0, -0.84, 3.14], 0.25) / bxk
   d = smin(d, smin(sp, spTip, 0.1), 0.18)
 
   // Ridges where the laminae meet the spinous process
@@ -343,6 +345,13 @@ doc.createScene('scene').addChild(node)
 doc.getRoot().getAsset().generator = 'interior-gallery procedural vertebra (scripts/generate-vertebra.ts)'
 
 mkdirSync('assets', { recursive: true })
+// Simplify: the spine shows ~18 at once, and fine detail lives in the shader.
+await MeshoptSimplifier.ready
+const ratio = Number(process.env.VERTEBRA_RATIO ?? 0.3)
+await doc.transform(weld(), simplify({ simplifier: MeshoptSimplifier, ratio, error: 0.0015 }))
+const outTris = (doc.getRoot().listMeshes()[0].listPrimitives()[0].getIndices()!.getCount() / 3) | 0
+console.log(`simplified to ${outTris} triangles`)
+
 const out = process.env.VERTEBRA_OUT ?? 'assets/vertebra.glb'
 await new NodeIO().write(out, doc)
 console.log(`wrote ${out} in ${((performance.now() - t0) / 1000).toFixed(1)}s`)

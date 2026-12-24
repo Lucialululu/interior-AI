@@ -49,7 +49,7 @@ export function Post() {
         radius={p.bloomRadius}
       />
       <ChromaticAberration ref={ca} offset={caOffset} radialModulation modulationOffset={0.25} />
-      <ToneMapping mode={ToneMappingMode.AGX} />
+      <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
       <Vignette ref={vig} offset={p.vignetteOffset} darkness={p.vignetteDarkness} />
       <Noise ref={noise} premultiply={false} blendFunction={BlendFunction.OVERLAY} opacity={p.grain} />
     </EffectComposer>
