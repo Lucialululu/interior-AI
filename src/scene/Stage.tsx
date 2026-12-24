@@ -5,6 +5,7 @@ import { Background } from './atmosphere/Background'
 import { Dust } from './atmosphere/Dust'
 import { Lighting } from './atmosphere/Lighting'
 import { Cards } from './cards/Cards'
+import { FluidDriver } from './fluid/FluidDriver'
 import { Coral } from './coral/Coral'
 import { Post } from './post/Post'
 import { Spine } from './spine/Spine'
@@ -12,6 +13,7 @@ import { VertebraStudy } from './spine/VertebraStudy'
 import { config } from './scene.config'
 import { jumpTo, scroll, stepScroll } from '../state/scroll'
 import { motion, stepMotion } from '../state/motion'
+import { pointer } from '../state/pointer'
 import { useScrollInput } from '../state/useScrollInput'
 
 const params = new URLSearchParams(location.search)
@@ -20,13 +22,15 @@ const view = params.get('view') ?? 'spine'
 if (params.has('scroll')) jumpTo(Number(params.get('scroll')))
 
 // read by scripts/motion-shots.mjs
-if (import.meta.env.DEV) Object.assign(window, { __motion: { scroll, motion } })
+if (import.meta.env.DEV) Object.assign(window, { __motion: { scroll, motion, pointer } })
 
 function ScrollDriver() {
-  useFrame(({ pointer }, dt) => {
+  useFrame((_, dt) => {
     const step = Math.min(dt, 0.1)
     stepScroll(step)
-    stepMotion(step, pointer.x, pointer.y)
+    // a finger drags the scene; only a mouse looks around it
+    const look = pointer.present && !pointer.touch ? 1 : 0
+    stepMotion(step, pointer.nx * look, pointer.ny * look)
   }, -10)
   return null
 }
@@ -78,6 +82,7 @@ export function Stage() {
             <Coral />
             <Dust />
             <Cards />
+            <FluidDriver />
           </>
         )}
       </Suspense>

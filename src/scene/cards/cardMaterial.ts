@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { glslColor, lights, palette } from '../palette'
+import { flowUniform } from '../fluid/Fluid'
 import { config } from '../scene.config'
 import { glslNoiseTextured } from '../../shaders/noise'
 import { noiseTexture } from '../../shaders/noiseTexture'
@@ -11,6 +12,8 @@ export function createSharedCardUniforms(scene: { value: THREE.Texture | null })
     uNoise: { value: noiseTexture() },
     uScene: scene,
     uResolution: { value: new THREE.Vector2(1, 1) },
+    uFlow: flowUniform,
+    uRipple: { value: new THREE.Vector2(config.fluid.rippleFront, config.fluid.ripple) },
     uTime: { value: 0 },
     uBend: { value: 0 },
     uRadius: { value: c.cornerRadius },
@@ -48,6 +51,8 @@ export function createCardMaterial(shared: SharedCardUniforms) {
       /** 0 until the photo has loaded, then eases to 1 */
       uShow: { value: 0 },
       uSeed: { value: 0 },
+      /** 0..1, eased while the pointer is over the card */
+      uHover: { value: 0 },
     },
     vertexShader: /* glsl */ `
       attribute vec2 aSide;
@@ -80,6 +85,9 @@ export function createCardMaterial(shared: SharedCardUniforms) {
     fragmentShader: /* glsl */ `
       uniform sampler2D uMap;
       uniform sampler2D uScene;
+      uniform sampler2D uFlow;
+      uniform vec2 uRipple;
+      uniform float uHover;
       uniform vec2 uResolution;
       uniform vec2 uCrop;
       uniform vec2 uSize;
@@ -139,12 +147,16 @@ export function createCardMaterial(shared: SharedCardUniforms) {
         vec2 screen = gl_FragCoord.xy / uResolution;
         float k = 1.0 - (1.0 - uPaint) * uShow;
 
+        // the pointer's wake pushes the picture like a wet surface; zero at rest
+        vec2 flow = texture2D(uFlow, screen).xy;
+        vec2 uvw = vUv - flow * mix(uRipple.x, uRipple.y, k);
+
         vec3 face = vec3(0.0);
         if (k < 0.002) {
           // at rest in front: the photo itself, untouched
-          face = texture2D(uMap, (vUv - 0.5) * uCrop + 0.5).rgb;
+          face = texture2D(uMap, clamp((uvw - 0.5) * uCrop + 0.5, 0.001, 0.999)).rgb;
         } else {
-          vec2 p = vUv * uSize;
+          vec2 p = uvw * uSize;
           float t = uTime * 0.12;
           // slow water: two scales of warp
           vec2 w1 = vec2(vnoise3(vec3(p * 1.1, t + uSeed)), vnoise3(vec3(p * 1.1 + 7.0, t + uSeed)));
@@ -162,7 +174,7 @@ export function createCardMaterial(shared: SharedCardUniforms) {
           paint *= 1.0 - 0.35 * k * smoothstep(0.1, 0.6, pool);
 
           // the scene behind, bent by the wet surface
-          vec2 bend = (w1 * 0.5 + w2 * 0.6 + (q - wet) * 1.4) * uRefract;
+          vec2 bend = flow * 0.03 + (w1 * 0.5 + w2 * 0.6 + (q - wet) * 1.4) * uRefract;
           vec3 back = behind(screen + bend * vec2(uResolution.y / uResolution.x, 1.0), 1.0 + 2.0 * k);
           float lum = dot(paint, vec3(0.25, 0.6, 0.15));
           // painted photos move into the scene's colours: maroon shadows, teal or pink lights
@@ -191,10 +203,11 @@ export function createCardMaterial(shared: SharedCardUniforms) {
         vec3 tint = mix(uTint, ${glslColor(lights.teal, 1.3)}, 0.7);
         // the side wall is mostly clear; the light sits on the two bevels
         float bevel = smoothstep(0.05, 0.4, vFace) * (1.0 - smoothstep(0.75, 1.0, vFace));
-        vec3 rim = bent * 1.15 + tint * uEdge * (0.13 + 0.75 * bevel + 0.25 * sheen) + vec3(0.8, 0.9, 1.0) * spec * 1.1;
+        vec3 rim = bent * 1.15 + tint * uEdge * (1.0 + 0.9 * uHover) * (0.13 + 0.75 * bevel + 0.25 * sheen) + vec3(0.8, 0.9, 1.0) * spec * 1.1;
         // sheen sliding over the face as the card turns away
         face += tint * pow(1.0 - facing, 3.0) * 0.35 * k;
-        face += tint * uEdge * exp(-max(inset, 0.0) * 26.0) * 0.4 * k;
+        face += tint * uEdge * exp(-max(inset, 0.0) * 26.0) * (0.4 + 0.5 * uHover) * k;
+        face *= 1.0 + 0.22 * uHover * k;
         vec3 col = mix(face, rim, edge);
         col = mix(col, uFogColor, uFar * 0.4);
 

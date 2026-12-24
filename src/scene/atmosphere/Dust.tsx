@@ -65,7 +65,7 @@ export function Dust() {
           gl_PointSize = max(1.0, s * uPxScale / -mv.z);
           float edge = 1.0 - smoothstep(${(SPAN / 2 - 2).toFixed(1)}, ${(SPAN / 2).toFixed(1)}, abs(p.y));
           // none between the viewer and the front photo
-          float clear = smoothstep(2.2, 3.0, p.z) * (1.0 - smoothstep(1.6, 2.4, abs(p.x)));
+          float clear = smoothstep(2.2, 3.0, p.z) * (1.0 - smoothstep(2.0, 2.8, abs(p.x)));
           vA = (1.0 - clear) * gap * smoothstep(1.5, 4.0, -mv.z) * edge * (0.35 + 0.65 * fract(aSeed * 17.0)) * (0.6 + 0.4 * sin(uTime * (0.5 + aSeed) + aSeed * 40.0));
           vSeed = aSeed;
         }

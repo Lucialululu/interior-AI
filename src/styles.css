@@ -24,3 +24,16 @@ body { color: var(--ink); font-family: var(--mono); font-weight: 300; -webkit-fo
 .progress__count i { display: block; margin-top: 4px; font-style: normal; color: var(--ink-dim); }
 .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 @media (max-width: 640px) { .progress__count { display: none; } .progress__track { height: 110px; } }
+.has-cursor, .has-cursor * { cursor: none !important; }
+.cursor-dot, .cursor-ring { position: fixed; left: 0; top: 0; z-index: 20; pointer-events: none; opacity: 0; transition: opacity 0.2s; will-change: transform; }
+.cursor-dot { width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%; background: var(--pink); box-shadow: 0 0 0 1px rgba(10, 17, 23, 0.35); }
+.cursor-ring { width: 30px; height: 30px; display: grid; place-items: center; border-radius: 50%; border: 1px solid rgba(241, 236, 236, 0.85); box-shadow: 0 0 0 1px rgba(10, 17, 23, 0.25); transition: opacity 0.2s, background-color 0.25s; }
+.cursor-ring.is-open { background: rgba(10, 17, 23, 0.55); }
+.cursor-ring span { font-size: 10px; letter-spacing: 0.12em; margin-right: -0.12em; text-transform: uppercase; color: var(--ink); opacity: 0; transition: opacity 0.15s; transform: translateY(17px); }
+.cursor-ring.is-open span { opacity: 1; transition-delay: 0.06s; }
+.progress__rail { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.step { width: 40px; height: 40px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--ink); pointer-events: auto; cursor: pointer; }
+.step svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.step:disabled { opacity: 0.25; }
+.step:focus-visible { outline: 1px solid var(--pink); outline-offset: -3px; }
+@media (max-width: 640px) { .step { display: none; } }

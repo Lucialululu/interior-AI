@@ -1,5 +1,7 @@
 import { Effect } from 'postprocessing'
 import * as THREE from 'three'
+import { flowUniform } from '../fluid/Fluid'
+import { glslColor, lights } from '../palette'
 
 /**
  * The film look in one pass: colour split, tone mapping, saturation, vignette
@@ -13,6 +15,8 @@ uniform float exposure;
 uniform float saturation;
 uniform vec2 vignette;
 uniform float grain;
+uniform sampler2D flow;
+uniform float trail;
 
 vec3 film(vec3 c) {
   c *= exposure / 0.6;
@@ -37,6 +41,11 @@ void mainImage(const in vec4 inputColor, const in vec2 uv, out vec4 outputColor)
   vec2 off = split * smoothstep(0.1, 0.7, length(fromCentre)) * (1.0 - clean);
   vec3 col = vec3(texture2D(inputBuffer, uv + off).r, base.g, texture2D(inputBuffer, uv - off).b) + bloom;
 
+  // faint light left in the water, teal one way and pink the other
+  vec4 water = texture2D(flow, uv);
+  float turn = smoothstep(-0.7, 0.7, water.x - water.y);
+  col += mix(${glslColor(lights.pink)}, ${glslColor(lights.teal)}, turn) * water.z * water.z * trail;
+
   col = film(col);
   col = mix(vec3(dot(col, vec3(0.2126, 0.7152, 0.0722))), col, saturation);
   col *= mix(1.0, smoothstep(0.85, vignette.x * 0.8, length(fromCentre) * (vignette.y + vignette.x)), 1.0);
@@ -55,6 +64,8 @@ export class FinishEffect extends Effect {
         ['exposure', new THREE.Uniform(1)],
         ['saturation', new THREE.Uniform(1)],
         ['vignette', new THREE.Uniform(new THREE.Vector2(0.28, 0.72))],
+        ['flow', flowUniform as THREE.Uniform],
+        ['trail', new THREE.Uniform(0.1)],
         ['grain', new THREE.Uniform(0.1)],
       ]),
     })

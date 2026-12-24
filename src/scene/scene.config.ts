@@ -88,7 +88,7 @@ export const config = {
     swaySpeed: 0.32,
     drag: 0.55, // radians the free ends trail behind a fast turn,
     driftCount: 2600,
-    mousePush: 0.55,
+    mousePush: 0.4,
   },
   cards: {
     radius: 3.2,
@@ -107,6 +107,8 @@ export const config = {
     edgeGlow: 0.95,
     dim: 0.9, // brightness of cards away from the front
     duotone: 0.5, // how far painted cards shift into the palette
+    tilt: 0.16, // radians a hovered card leans toward the pointer
+    hoverLift: 0.16, // and how far it comes forward
     bend: 0.07, // bow at speed
     textWidth: 3.1,
     textLift: 0.32, // how far the title floats in front of the card
@@ -135,6 +137,23 @@ export const config = {
     dragSpeed: 0.006,
     snapDelay: 0.14, // seconds after input stops before settling
     velocityForEffects: 5.0, // cards/second that counts as "full speed"
+  },
+  fluid: {
+    radius: 0.085, // size of the pointer's wake, in screen heights
+    drag: 1.5, // how quickly the water calms
+    fade: 1.6, // how quickly the light trail fades
+    ripple: 0.06, // displacement of painted cards
+    rippleFront: 0.012, // of the front photo: just enough to feel wet, always readable
+    coral: 0.4, // how far the coral is carried
+    trail: 0.3, // brightness of the light trail
+  },
+  cursor: {
+    size: 30,
+    openSize: 74,
+    stiffness: 210,
+    damping: 21,
+    magnet: 0.32, // how far buttons lean toward the pointer
+    magnetReach: 26, // px beyond a button's edge
   },
   motion: {
     lag: 0.055, // seconds of delay per world unit away from the centre: twists the spine

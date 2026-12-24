@@ -6,6 +6,7 @@ import { growCoralTemplate } from './growCoral'
 import { SLOTS, rand, spineState } from '../spine/spineState'
 import { config, configMeta } from '../scene.config'
 import { motion } from '../../state/motion'
+import { pointer } from '../../state/pointer'
 
 const TEMPLATES = 10
 const _v = new THREE.Vector3()
@@ -43,19 +44,12 @@ export function Coral() {
     [empty, material],
   )
   const slotK = useRef(new Int32Array(SLOTS).fill(-99999))
-  const pointerActive = useRef(false)
   const mouse = useRef(new THREE.Vector3(999, 999, 999))
   const seen = useRef(-1)
   const gl = useThree((s) => s.gl)
 
   useEffect(() => {
-    const on = () => (pointerActive.current = true)
-    const off = () => (pointerActive.current = false)
-    window.addEventListener('pointermove', on)
-    document.addEventListener('pointerleave', off)
     return () => {
-      window.removeEventListener('pointermove', on)
-      document.removeEventListener('pointerleave', off)
       templates.forEach((g) => g.dispose())
       material.dispose()
     }
@@ -71,6 +65,7 @@ export function Coral() {
       seen.current = configMeta.version
       const c = config.coral
       u.uPointSize.value = c.pointSize
+      u.uCarry.value = config.fluid.coral
       u.uMousePush.value = c.mousePush
       u.uSway.value = c.sway
       u.uSwaySpeed.value = c.swaySpeed
@@ -88,9 +83,9 @@ export function Coral() {
     u.uLift.value = motion.flex * config.coral.drag * 0.8 * motion.amount
 
     // mouse -> world point on a plane through the spine, eased
-    if (pointerActive.current) {
+    if (pointer.present) {
       const cam = state.camera
-      _v.set(state.pointer.x, state.pointer.y, 0.5).unproject(cam)
+      _v.set(pointer.nx, pointer.ny, 0.5).unproject(cam)
       _dir.copy(_v).sub(cam.position).normalize()
       const t = (1.5 - cam.position.z) / _dir.z
       _v.copy(cam.position).addScaledVector(_dir, t)

@@ -26,6 +26,7 @@ export function Post() {
     finish.uniforms.get('saturation')!.value = c.saturation
     finish.uniforms.get('vignette')!.value.set(c.vignetteOffset, c.vignetteDarkness)
     finish.uniforms.get('grain')!.value = c.grain
+    finish.uniforms.get('trail')!.value = config.fluid.trail
     if (bloom.current) {
       bloom.current.intensity = c.bloomIntensity
       bloom.current.luminanceMaterial.threshold = c.bloomThreshold

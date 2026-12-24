@@ -1,4 +1,5 @@
 import { Stage } from './scene/Stage'
+import { Cursor } from './ui/Cursor'
 import { Progress } from './ui/Progress'
 import { lazy, Suspense } from 'react'
 
@@ -9,10 +10,11 @@ export function App() {
     <>
       <Stage />
       <div className="hud hud--tl">
-        <strong>Phase 2</strong> &nbsp;/&nbsp; spiral
+        <strong>Phase 3</strong> &nbsp;/&nbsp; mouse
       </div>
       <div className="hud hud--bl">Scroll &nbsp;·&nbsp; drag &nbsp;·&nbsp; arrow keys</div>
       <Progress />
+      <Cursor />
       {DevPanel && (
         <Suspense fallback={null}>
           <DevPanel />

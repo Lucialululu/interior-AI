@@ -12,11 +12,18 @@ import { spinePathX } from '../spine/spineState'
 import type { GalleryItem, GallerySource } from '../../gallery/source'
 import { useGallery } from '../../gallery/store'
 import { motion, trailingTurn } from '../../state/motion'
+import { pointer } from '../../state/pointer'
 import { scroll } from '../../state/scroll'
 
 /** Cards that exist at once; each is reused for whichever picture needs it. */
 const POOL = 12
 const AHEAD = 6
+
+const _ray = new THREE.Raycaster()
+const _ndc = new THREE.Vector2()
+const _o = new THREE.Vector3()
+const _d = new THREE.Vector3()
+const _inv = new THREE.Matrix4()
 
 const mod = (a: number, n: number) => ((a % n) + n) % n
 
@@ -44,7 +51,7 @@ function createPool(shared: ReturnType<typeof createSharedCardUniforms>) {
     group.add(mesh, label)
     group.visible = false
     root.add(group)
-    return { group, mesh, material, text, textMaterial, label, index: -1 }
+    return { group, mesh, material, text, textMaterial, label, index: -1, tx: 0, ty: 0, hover: 0 }
   })
   return { root, cards, geometry, plane }
 }
@@ -107,6 +114,7 @@ function Spiral({ items, source }: { items: GalleryItem[]; source: GallerySource
       shared.uEdge.value = c.edgeGlow
       shared.uDim.value = c.dim
       shared.uDuotone.value = c.duotone
+      shared.uRipple.value.set(config.fluid.rippleFront, config.fluid.ripple)
       shared.uFogColor.value.set(config.fog.color)
       pool.cards.forEach((card) => (card.index = -1))
     }
@@ -121,6 +129,31 @@ function Spiral({ items, source }: { items: GalleryItem[]; source: GallerySource
       ambientTarget.set(items[front].accent)
     }
     photos.update(front, Math.abs(scroll.velocity) > 3)
+
+    // which card is under the pointer: ray against each card's face, nearest wins
+    let hit = -1
+    let hx = 0
+    let hy = 0
+    if (pointer.present && pointer.onScene) {
+      _ray.setFromCamera(_ndc.set(pointer.nx, pointer.ny), state.camera)
+      let best = Infinity
+      for (const card of pool.cards) {
+        if (!card.group.visible || card.material.uniforms.uFar.value > 0.6) continue
+        _inv.copy(card.group.matrixWorld).invert()
+        _o.copy(_ray.ray.origin).applyMatrix4(_inv)
+        _d.copy(_ray.ray.direction).transformDirection(_inv)
+        const t = -_o.z / _d.z
+        if (!(t > 0)) continue
+        const x = (_o.x + _d.x * t) / card.material.uniforms.uSize.value.x
+        const y = (_o.y + _d.y * t) / card.material.uniforms.uSize.value.y
+        if (Math.abs(x) > 0.5 || Math.abs(y) > 0.5 || t > best) continue
+        best = t
+        hit = card.index
+        hx = x * 2
+        hy = y * 2
+      }
+    }
+    pointer.hover = hit
 
     const angleStep = THREE.MathUtils.degToRad(config.spine.cardAngle)
     const narrow = state.size.width / state.size.height < 0.8
@@ -142,6 +175,7 @@ function Spiral({ items, source }: { items: GalleryItem[]; source: GallerySource
         u.uTint.value.set(item.accent)
         u.uShow.value = 0
         u.uMap.value = null
+        card.hover = card.tx = card.ty = 0
         u.uSeed.value = mod(i * 17.3, 61)
         if (parts.fonts) card.text.draw(item)
         const w = c.textWidth
@@ -163,8 +197,19 @@ function Spiral({ items, source }: { items: GalleryItem[]; source: GallerySource
         y + c.lift + Math.sin(state.clock.elapsedTime * 0.5 + i * 1.9) * 0.03 * motion.amount,
         Math.cos(angle) * c.radius,
       )
+      // lean toward the pointer and come forward a little
+      const on = hit === i && !pointer.touch && !pointer.down ? 1 : 0
+      const ease = 1 - Math.exp(-(on ? 7 : 4) * dt)
+      card.hover += (on - card.hover) * ease
+      card.tx += (on * hx * c.tilt - card.tx) * ease
+      card.ty += (on * -hy * c.tilt - card.ty) * ease
+      u.uHover.value = card.hover
+      const lift = card.hover * c.hoverLift * motion.amount
+      card.group.position.x += Math.sin(angle) * lift
+      card.group.position.z += Math.cos(angle) * lift
+
       // face outward, but look at the viewer while near the front
-      card.group.rotation.set(0, angle * (1 - c.faceFront * near), -motion.flex * 0.05 * motion.amount)
+      card.group.rotation.set(card.ty * motion.amount, angle * (1 - c.faceFront * near) + card.tx * motion.amount, -motion.flex * 0.05 * motion.amount)
       card.group.scale.setScalar(narrow ? c.narrowScale : 1)
 
       const ad = Math.abs(d)

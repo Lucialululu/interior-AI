@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { useGallery } from '../gallery/store'
-import { scroll } from '../state/scroll'
+import { scroll, stepCard } from '../state/scroll'
 
 /** Slim position marker on the right edge, with the count beside it. */
 export function Progress() {
@@ -23,13 +23,21 @@ export function Progress() {
   if (!total) return null
   return (
     <>
-      <div className="progress" aria-hidden="true">
-        <span className="progress__count">
+      <div className="progress" data-ui>
+        <span className="progress__count" aria-hidden="true">
           {String(front + 1).padStart(2, '0')}
           <i>{String(total).padStart(2, '0')}</i>
         </span>
-        <span className="progress__track">
-          <span ref={thumb} className="progress__thumb" />
+        <span className="progress__rail">
+          <button type="button" className="step" data-magnetic aria-label="Previous picture" disabled={front === 0} onClick={() => stepCard(-1)}>
+            <svg viewBox="0 0 14 14" aria-hidden="true"><path d="M2.5 9 7 4.5 11.5 9" /></svg>
+          </button>
+          <span className="progress__track" aria-hidden="true">
+            <span ref={thumb} className="progress__thumb" />
+          </span>
+          <button type="button" className="step" data-magnetic aria-label="Next picture" disabled={front === total - 1} onClick={() => stepCard(1)}>
+            <svg viewBox="0 0 14 14" aria-hidden="true"><path d="M2.5 5 7 9.5 11.5 5" /></svg>
+          </button>
         </span>
       </div>
       <p className="sr-only" aria-live="polite">

@@ -49,6 +49,12 @@ export function nudge(delta: number) {
   if (Math.abs(delta) > 0.004) scroll.lastInput = performance.now() / 1000
 }
 
+/** Glide to a card. */
+export function goTo(index: number) {
+  scroll.target = scroll.rest = clampTarget(index)
+  settled = true
+}
+
 /** Whole-card step from the keyboard: always lands on a card. */
 export function stepCard(dir: number) {
   scroll.target = scroll.rest = clampTarget(Math.round(scroll.target) + dir)

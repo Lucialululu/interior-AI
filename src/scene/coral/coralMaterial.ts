@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { glslColor, lights } from '../palette'
+import { flowUniform } from '../fluid/Fluid'
 import { config } from '../scene.config'
 import { glslNoise } from '../../shaders/noise'
 
@@ -13,6 +14,8 @@ export function createCoralMaterial() {
   const c = config.coral
   return new THREE.ShaderMaterial({
     uniforms: {
+      uFlow: flowUniform,
+      uCarry: { value: config.fluid.coral },
       uTime: { value: 0 },
       uPointSize: { value: c.pointSize },
       uPxScale: { value: 1000 },
@@ -34,6 +37,8 @@ export function createCoralMaterial() {
     vertexShader: /* glsl */ `
       attribute vec4 aParams;
       attribute vec3 aNormal;
+      uniform sampler2D uFlow;
+      uniform float uCarry;
       uniform float uTime;
       uniform float uPointSize;
       uniform float uPxScale;
@@ -76,11 +81,11 @@ export function createCoralMaterial() {
         // current: broad waves rolling through whole colonies, plus a small shiver
         float t = uTime * uSwaySpeed;
         vec3 q = wp.xyz * 0.55;
-        vec3 flow = vec3(
+        vec3 current = vec3(
           vnoise3(q + vec3(t, 0.0, 0.0)),
           vnoise3(q + vec3(0.0, t, 4.0)) * 0.6,
           vnoise3(q + vec3(9.0, 0.0, t)));
-        wp.xyz += flow * uSway * free * 2.0;
+        wp.xyz += current * uSway * free * 2.0;
         wp.xyz += vec3(sin(uTime * 1.1 + seed * 40.0), cos(uTime * 0.9 + seed2 * 40.0), 0.0) * 0.012 * free;
 
         // follow-through: free ends trail a turn of the spine and swing past when it stops
@@ -94,6 +99,11 @@ export function createCoralMaterial() {
         vec3 dm = wp.xyz - uMouse;
         float fall = exp(-(dot(dm.xy, dm.xy) + dm.z * dm.z * 0.15) / 0.9);
         wp.xy += normalize(dm.xy + 1e-4) * fall * uMousePush * (0.3 + 0.7 * free) * (0.6 + 0.8 * seed);
+
+        // carried along by the water the pointer stirs up
+        vec4 clip = projectionMatrix * viewMatrix * wp;
+        vec2 flow = texture2D(uFlow, clip.xy / clip.w * 0.5 + 0.5).xy;
+        wp.xy += flow * uCarry * (0.25 + 0.75 * free) * (0.5 + seed);
 
         vec4 mv = viewMatrix * wp;
         gl_Position = projectionMatrix * mv;

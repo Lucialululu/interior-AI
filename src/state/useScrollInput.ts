@@ -1,10 +1,14 @@
 import { useEffect } from 'react'
 import { config } from '../scene/scene.config'
-import { nudge, scroll, stepCard } from './scroll'
+import { pointer as mouse, trackPointer } from './pointer'
+import { goTo, nudge, scroll, stepCard } from './scroll'
 
 /** Placeholder input: wheel / trackpad, vertical touch or mouse drag (with throw), arrow keys. */
 export function useScrollInput() {
+  useEffect(trackPointer, [])
   useEffect(() => {
+    let travel = 0
+    let downAt = 0
     let pointer = -1
     let lastY = 0
     let lastT = 0
@@ -22,11 +26,14 @@ export function useScrollInput() {
       lastY = e.clientY
       lastT = e.timeStamp
       speed = 0
+      travel = 0
+      downAt = e.timeStamp
     }
     const onMove = (e: PointerEvent) => {
       if (e.pointerId !== pointer) return
       const dy = lastY - e.clientY
       const dt = Math.max(1, e.timeStamp - lastT) / 1000
+      travel += Math.hypot(e.movementX, e.movementY)
       speed += (dy / dt - speed) * 0.35
       nudge(dy * config.scroll.dragSpeed)
       lastY = e.clientY
@@ -36,6 +43,11 @@ export function useScrollInput() {
       if (e.pointerId !== pointer) return
       pointer = -1
       scroll.held = false
+      // a click or tap on a card further along brings it to the front
+      if (e.type === 'pointerup' && travel < 8 && e.timeStamp - downAt < 450) {
+        if (mouse.hover >= 0 && mouse.hover !== Math.round(scroll.target)) goTo(mouse.hover)
+        return
+      }
       // throw: carry the release speed, unless the pointer had stopped first
       if (e.timeStamp - lastT < 80) nudge(speed * config.scroll.dragSpeed * config.scroll.throwTime)
     }
