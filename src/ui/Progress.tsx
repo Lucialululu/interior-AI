@@ -12,7 +12,7 @@ export function Progress() {
   useEffect(() => {
     let id = 0
     const tick = () => {
-      const t = total > 1 ? Math.min(1, Math.max(0, scroll.current / (total - 1))) : 0
+      const t = total > 1 ? Math.min(1, Math.max(0, (scroll.current - useGallery.getState().offset) / (total - 1))) : 0
       if (thumb.current) thumb.current.style.transform = `translateY(${t * 400}%)`
       id = requestAnimationFrame(tick)
     }
@@ -41,7 +41,7 @@ export function Progress() {
         </span>
       </div>
       <p className="sr-only" aria-live="polite">
-        {item ? `${front + 1} of ${total}: ${item.title}, ${item.theme}` : ''}
+        {item ? `${front + 1} of ${total}: ${item.title}, ${item.category}` : ''}
       </p>
     </>
   )

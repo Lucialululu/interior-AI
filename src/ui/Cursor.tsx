@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react'
 import { useGallery } from '../gallery/store'
 import { config } from '../scene/scene.config'
 import { motion } from '../state/motion'
-import { pointer } from '../state/pointer'
+import { NOTHING, pointer } from '../state/pointer'
 
 const fine = window.matchMedia('(hover: hover) and (pointer: fine)')
 
@@ -73,11 +73,12 @@ export function Cursor() {
 
       const dragging = pointer.down && pointer.onScene
       if (dragging && Math.hypot(vx, vy) > 60) hasDragged = true
-      const front = useGallery.getState().front
+      const { front: index, offset } = useGallery.getState()
+      const front = index + offset
       let next = ''
       if (!snapped && pointer.onScene) {
         if (dragging) next = ''
-        else if (pointer.hover >= 0 && pointer.hover !== front) next = 'View'
+        else if (pointer.hover !== NOTHING && pointer.hover !== front) next = 'View'
         else if (pointer.hover === front && !hasDragged) next = 'Drag' // a hint, until used
       }
       if (next !== text) {

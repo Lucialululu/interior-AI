@@ -13,10 +13,6 @@
 html, body, #root { margin: 0; height: 100%; background: var(--void); overflow: hidden; }
 body { color: var(--ink); font-family: var(--mono); font-weight: 300; -webkit-font-smoothing: antialiased; }
 .stage { position: fixed !important; inset: 0; touch-action: none; }
-.hud { position: fixed; pointer-events: none; font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink-dim); }
-.hud--tl { top: 28px; left: 32px; }
-.hud--bl { bottom: 28px; left: 32px; }
-.hud strong { color: var(--ink); font-weight: 400; }
 .progress { position: fixed; right: max(20px, env(safe-area-inset-right)); top: 50%; transform: translateY(-50%); display: flex; align-items: center; gap: 14px; pointer-events: none; }
 .progress__track { width: 2px; height: 160px; border-radius: 2px; background: rgba(241, 236, 236, 0.14); overflow: hidden; }
 .progress__thumb { display: block; width: 100%; height: 20%; border-radius: 2px; background: var(--pink); will-change: transform; }
@@ -37,3 +33,29 @@ body { color: var(--ink); font-family: var(--mono); font-weight: 300; -webkit-fo
 .step:disabled { opacity: 0.25; }
 .step:focus-visible { outline: 1px solid var(--pink); outline-offset: -3px; }
 @media (max-width: 640px) { .step { display: none; } }
+
+::selection { background: var(--pink); color: var(--void); }
+.pill { min-height: 44px; padding: 0 22px; border: 1px solid rgba(241, 236, 236, 0.32); border-radius: 22px; background: rgba(10, 17, 23, 0.62); color: var(--ink); font: 400 12px var(--mono); letter-spacing: 0.12em; text-transform: uppercase; cursor: pointer; transition: background-color 0.25s, border-color 0.25s; }
+.pill:hover { background: rgba(46, 21, 27, 0.85); border-color: var(--pink); }
+.pill:disabled { opacity: 0.5; }
+.pill:focus-visible, .text:focus-visible, .activity ul:focus-visible { outline: 1px solid var(--pink); outline-offset: 3px; }
+.pill--top { position: fixed; top: max(22px, env(safe-area-inset-top)); right: max(24px, env(safe-area-inset-right)); }
+.text { min-height: 32px; padding: 0; margin-right: 18px; border: 0; background: none; color: var(--pink); font: 400 12px var(--mono); text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
+.text:hover { color: var(--ink); }
+.centre { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(340px, calc(100vw - 48px)); display: grid; justify-items: center; gap: 18px; text-align: center; font-size: 14px; line-height: 1.6; }
+.centre::before { content: ''; position: absolute; inset: -90px -70px; z-index: -1; background: radial-gradient(closest-side, rgba(10, 17, 23, 0.9), rgba(10, 17, 23, 0.7) 55%, transparent); pointer-events: none; }
+.centre p { margin: 0; min-height: 1.6em; text-wrap: balance; }
+.centre input { width: 100%; height: 48px; padding: 0 18px; border: 1px solid rgba(241, 236, 236, 0.4); border-radius: 24px; background: rgba(10, 17, 23, 0.8); color: var(--ink); caret-color: var(--pink); font: 400 16px var(--mono); text-align: center; }
+.centre input:focus { outline: none; border-color: var(--pink); }
+.activity { position: fixed; left: max(32px, env(safe-area-inset-left)); bottom: max(28px, env(safe-area-inset-bottom)); max-width: min(320px, calc(100vw - 64px)); font-size: 12px; line-height: 1.5; pointer-events: none; }
+.activity.is-busy { padding: 12px 18px 14px; border-radius: 18px; background: rgba(10, 17, 23, 0.82); }
+.activity p { margin: 0; font-variant-numeric: tabular-nums; }
+.activity small { display: block; font-size: 12px; color: rgba(241, 236, 236, 0.78); }
+.activity button { pointer-events: auto; }
+.activity ul { max-height: 32vh; margin: 12px 0 0; padding: 0; overflow-y: auto; list-style: none; pointer-events: auto; scrollbar-width: thin; scrollbar-color: rgba(241, 236, 236, 0.3) transparent; }
+.activity li + li { margin-top: 10px; }
+.activity li span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.drop { position: fixed; inset: 0; z-index: 10; display: grid; place-items: center; background: rgba(10, 17, 23, 0.72); font-size: 20px; letter-spacing: 0.12em; text-transform: uppercase; opacity: 0; visibility: hidden; pointer-events: none; transition: opacity 0.25s cubic-bezier(0.16, 1, 0.3, 1), visibility 0.25s; }
+.drop.is-over { opacity: 1; visibility: visible; }
+@media (max-width: 640px) { .activity { left: 16px; bottom: max(16px, env(safe-area-inset-bottom)); max-width: calc(100vw - 32px); } .activity ul { max-height: 11vh; } }
+@media (prefers-reduced-motion: reduce) { .pill, .drop { transition: none; } }

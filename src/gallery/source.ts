@@ -2,7 +2,7 @@
 export type GalleryItem = {
   id: string
   title: string
-  theme: string
+  category: string
   width: number
   height: number
   /** a representative colour, used for glass tint and ambient light */
@@ -12,38 +12,117 @@ export type GalleryItem = {
 /** The versions of a photo, by longest edge in pixels. */
 export const PHOTO_SIZES = [320, 1024, 2048] as const
 
-/** Where pictures come from. The server version replaces this in Phase 4. */
-export interface GallerySource {
-  list(): Promise<GalleryItem[]>
-  /** level is an index into PHOTO_SIZES */
-  photo(item: GalleryItem, level: number): Promise<Blob>
+/** What the server says about the gallery right now. */
+export type Listing = {
+  items: GalleryItem[]
+  /** pictures not sorted yet */
+  unsorted: number
+  failed: { id: string; name: string; reason: string }[]
+  /** set while Claude cannot be reached */
+  problem: { reason: string; retryAt: string } | null
 }
 
-/** Local sample photos made by `npm run samples` (private, gitignored). */
-class SampleSource implements GallerySource {
-  async list() {
-    const res = await fetch('/data/samples/manifest.json')
-    if (!res.ok || !res.headers.get('content-type')?.includes('json')) throw new Error('no samples')
-    return ((await res.json()) as { items: GalleryItem[] }).items
+/** The server wants the passcode. */
+export class Locked extends Error {}
+
+/** Where pictures come from. */
+export interface GallerySource {
+  list(): Promise<Listing>
+  /** level is an index into PHOTO_SIZES */
+  photo(item: GalleryItem, level: number): Promise<Blob>
+  /** calls back whenever the gallery may have changed; returns the cleanup */
+  watch(changed: () => void): () => void
+}
+
+type ServerImage = {
+  id: string
+  title: string
+  category: string | null
+  width: number
+  height: number
+  accent: string
+  status: 'queued' | 'sorting' | 'done' | 'failed'
+  error: string | null
+  fileName: string
+}
+
+/** Talks to the gallery server; throws an Error worded for the user. */
+export async function api<T>(path: string, init?: RequestInit): Promise<T> {
+  let res: Response
+  try {
+    res = await fetch(`/api${path}`, init)
+  } catch {
+    throw new Error('The gallery is not reachable.')
+  }
+  const body = (await res.json().catch(() => null)) as (T & { error?: string }) | null
+  if (res.status === 401) throw new Locked(body?.error ?? 'Passcode needed.')
+  if (!res.ok || !body) throw new Error(body?.error ?? 'The gallery is not reachable.')
+  return body
+}
+
+export class ServerSource implements GallerySource {
+  async list(): Promise<Listing> {
+    const { images, categories, problem } = await api<{
+      images: ServerImage[]
+      categories: { id: string; name: string }[]
+      problem: Listing['problem']
+    }>('/gallery')
+    const names = new Map(categories.map((c) => [c.id, c.name]))
+    const pending = (i: ServerImage) => i.status === 'queued' || i.status === 'sorting'
+    return {
+      // newest first
+      items: images.reverse().map((i) => ({
+        id: i.id,
+        title: i.title || (pending(i) ? 'New picture' : 'Untitled'),
+        category: (i.category && names.get(i.category)) || (problem ? 'Waiting for Claude' : 'Sorting'),
+        width: i.width,
+        height: i.height,
+        accent: i.accent,
+      })),
+      unsorted: images.filter(pending).length,
+      failed: images.filter((i) => i.status === 'failed').map((i) => ({ id: i.id, name: i.fileName, reason: i.error ?? 'Could not be sorted.' })),
+      problem,
+    }
   }
   async photo(item: GalleryItem, level: number) {
-    const res = await fetch(`/data/samples/${encodeURIComponent(item.id)}-${PHOTO_SIZES[level]}.webp`)
+    const res = await fetch(`/api/images/${item.id}/${PHOTO_SIZES[level]}.webp`)
     if (!res.ok) throw new Error(`photo ${item.id}: ${res.status}`)
     return res.blob()
   }
+  watch(changed: () => void) {
+    let events: EventSource
+    let timer = 0
+    const open = () => {
+      events = new EventSource('/api/events')
+      events.addEventListener('change', changed)
+      events.onerror = () => {
+        changed() // finds out whether the server is gone or the passcode changed
+        if (events.readyState === EventSource.CLOSED) timer = window.setTimeout(open, 3000)
+      }
+    }
+    open()
+    return () => {
+      clearTimeout(timer)
+      events.close()
+    }
+  }
 }
 
-/** Drawn stand-ins, so a fresh clone without photos still has a gallery. */
-class PlaceholderSource implements GallerySource {
+/** Drawn stand-ins for `?demo`: no server and no private photos needed. */
+export class PlaceholderSource implements GallerySource {
   async list() {
-    return Array.from({ length: 12 }, (_, i) => ({
+    const items = Array.from({ length: 12 }, (_, i) => ({
       id: String(i),
       title: `Sample ${i + 1}`,
-      theme: 'Unsorted',
+      category: 'Misc',
       width: i % 3 === 2 ? 1440 : 900,
       height: i % 3 === 2 ? 960 : 1200,
       accent: `#${['8a5a44', '4f6b73', '7d7a5b', '6c5376'][i % 4]}`,
     }))
+    return { items, unsorted: 0, failed: [], problem: null }
+  }
+  watch() {
+    return () => {}
   }
   async photo(item: GalleryItem, level: number) {
     const k = PHOTO_SIZES[level] / Math.max(item.width, item.height)
@@ -64,14 +143,3 @@ class PlaceholderSource implements GallerySource {
   }
 }
 
-export async function openGallery(): Promise<{ source: GallerySource; items: GalleryItem[] }> {
-  const samples = new SampleSource()
-  try {
-    const items = await samples.list()
-    if (items.length) return { source: samples, items }
-  } catch {
-    // no local samples: fall through
-  }
-  const source = new PlaceholderSource()
-  return { source, items: await source.list() }
-}

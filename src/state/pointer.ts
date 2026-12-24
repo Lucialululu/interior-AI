@@ -1,3 +1,6 @@
+/** `hover` when no picture is under the pointer (positions along the spine can be negative). */
+export const NOTHING = -Infinity
+
 /**
  * The mouse or finger, shared by everything that reacts to it. Mutable and
  * read inside frame loops; never React state.
@@ -15,8 +18,8 @@ export const pointer = {
   touch: false,
   /** true when over the canvas rather than a button or panel */
   onScene: false,
-  /** picture under the pointer, or -1; written by <Cards> */
-  hover: -1,
+  /** position along the spine of the picture under the pointer; written by <Cards> */
+  hover: NOTHING,
 }
 
 function place(e: PointerEvent) {
@@ -47,7 +50,7 @@ export function trackPointer() {
   }
   const gone = () => {
     pointer.present = pointer.down = false
-    pointer.hover = -1
+    pointer.hover = NOTHING
   }
   window.addEventListener('pointermove', move)
   window.addEventListener('pointerdown', down)

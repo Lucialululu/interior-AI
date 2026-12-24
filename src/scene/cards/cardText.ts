@@ -8,7 +8,7 @@ const FAMILY = '"JetBrains Mono", monospace'
 /** Resolves once the lettering font can be drawn to a canvas. */
 export const fontsReady = Promise.all([document.fonts.load(`100 80px ${FAMILY}`), document.fonts.load(`300 30px ${FAMILY}`)])
 
-/** Title and theme drawn to a small texture: red = letters, green = soft shadow behind them. */
+/** Title and category drawn to a small texture: red = letters, green = soft shadow behind them. */
 export class CardText {
   private canvas = document.createElement('canvas')
   readonly texture: THREE.CanvasTexture
@@ -44,7 +44,7 @@ export class CardText {
       for (let i = 0; i < (blur ? 2 : 1); i++) {
         g.font = `300 27px ${FAMILY}`
         g.letterSpacing = '5px'
-        g.fillText(item.theme.toUpperCase(), 36, 62)
+        g.fillText(item.category.toUpperCase(), 36, 62)
         g.letterSpacing = '0px'
         setTitle()
         g.fillText(title, 33, 154)

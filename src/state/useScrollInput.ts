@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import { config } from '../scene/scene.config'
-import { pointer as mouse, trackPointer } from './pointer'
+import { NOTHING, pointer as mouse, trackPointer } from './pointer'
 import { goTo, nudge, scroll, stepCard } from './scroll'
 
 /** Placeholder input: wheel / trackpad, vertical touch or mouse drag (with throw), arrow keys. */
@@ -14,7 +14,7 @@ export function useScrollInput() {
     let lastT = 0
     let speed = 0 // px per second, smoothed
     const onWheel = (e: WheelEvent) => {
-      if (e.ctrlKey || (e.target as HTMLElement).closest('[id^="leva"]')) return
+      if (e.ctrlKey || (e.target as HTMLElement).closest('[id^="leva"], [data-scrolls]')) return
       e.preventDefault()
       const dy = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY
       nudge(dy * config.scroll.wheelSpeed)
@@ -45,14 +45,14 @@ export function useScrollInput() {
       scroll.held = false
       // a click or tap on a card further along brings it to the front
       if (e.type === 'pointerup' && travel < 8 && e.timeStamp - downAt < 450) {
-        if (mouse.hover >= 0 && mouse.hover !== Math.round(scroll.target)) goTo(mouse.hover)
+        if (mouse.hover !== NOTHING && mouse.hover !== Math.round(scroll.target)) goTo(mouse.hover)
         return
       }
       // throw: carry the release speed, unless the pointer had stopped first
       if (e.timeStamp - lastT < 80) nudge(speed * config.scroll.dragSpeed * config.scroll.throwTime)
     }
     const onKey = (e: KeyboardEvent) => {
-      if ((e.target as HTMLElement).closest('input, textarea')) return
+      if ((e.target as HTMLElement).closest('input, textarea, [data-scrolls]')) return
       if (e.key === 'ArrowDown' || e.key === 'ArrowRight') stepCard(1)
       if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') stepCard(-1)
     }

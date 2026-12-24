@@ -12,7 +12,7 @@ import { spinePathX } from '../spine/spineState'
 import type { GalleryItem, GallerySource } from '../../gallery/source'
 import { useGallery } from '../../gallery/store'
 import { motion, trailingTurn } from '../../state/motion'
-import { pointer } from '../../state/pointer'
+import { NOTHING, pointer } from '../../state/pointer'
 import { scroll } from '../../state/scroll'
 
 /** Cards that exist at once; each is reused for whichever picture needs it. */
@@ -30,7 +30,7 @@ const mod = (a: number, n: number) => ((a % n) + n) % n
 export function Cards() {
   const items = useGallery((s) => s.items)
   const source = useGallery((s) => s.source)
-  return source && items.length ? <Spiral key={items.length} items={items} source={source} /> : null
+  return source && items.length ? <Spiral source={source} /> : null
 }
 
 function createPool(shared: ReturnType<typeof createSharedCardUniforms>) {
@@ -51,13 +51,13 @@ function createPool(shared: ReturnType<typeof createSharedCardUniforms>) {
     group.add(mesh, label)
     group.visible = false
     root.add(group)
-    return { group, mesh, material, text, textMaterial, label, index: -1, tx: 0, ty: 0, hover: 0 }
+    return { group, mesh, material, text, textMaterial, label, index: NaN, item: null as GalleryItem | null, tx: 0, ty: 0, hover: 0 }
   })
   return { root, cards, geometry, plane }
 }
 
 /** The spiral: a helix of glass cards around the spine, driven by the scroll. */
-function Spiral({ items, source }: { items: GalleryItem[]; source: GallerySource }) {
+function Spiral({ source }: { source: GallerySource }) {
   const gl = useThree((s) => s.gl)
   const parts = useMemo(() => {
     const copy = new SceneCopy()
@@ -69,14 +69,14 @@ function Spiral({ items, source }: { items: GalleryItem[]; source: GallerySource
     marker.frustumCulled = false
     marker.renderOrder = 4
     marker.onBeforeRender = (renderer) => copy.capture(renderer)
-    return { copy, shared, pool, marker, seen: -1, fonts: false }
+    return { copy, shared, pool, marker, seen: -1, fonts: false, ambient: '' }
   }, [])
-  const photos = useMemo(() => new PhotoCache(items, source, gl), [items, source, gl])
+  const photos = useMemo(() => new PhotoCache(source, gl), [source, gl])
 
   useEffect(() => {
     void fontsReady.finally(() => {
       parts.fonts = true
-      parts.pool.cards.forEach((c) => (c.index = -1)) // redraw lettering with the real font
+      parts.pool.cards.forEach((c) => (c.index = NaN)) // redraw lettering with the real font
     })
   }, [parts])
   useEffect(() => {
@@ -116,22 +116,24 @@ function Spiral({ items, source }: { items: GalleryItem[]; source: GallerySource
       shared.uDuotone.value = c.duotone
       shared.uRipple.value.set(config.fluid.rippleFront, config.fluid.ripple)
       shared.uFogColor.value.set(config.fog.color)
-      pool.cards.forEach((card) => (card.index = -1))
+      pool.cards.forEach((card) => (card.index = NaN))
     }
     gl.getDrawingBufferSize(shared.uResolution.value)
     shared.uTime.value = state.clock.elapsedTime
     shared.uBend.value = Math.abs(motion.flex) * c.bend * motion.amount
 
     const s = scroll.current
-    const front = Math.min(items.length - 1, Math.max(0, Math.round(s)))
-    if (useGallery.getState().front !== front) {
-      useGallery.setState({ front })
-      ambientTarget.set(items[front].accent)
-    }
-    photos.update(front, Math.abs(scroll.velocity) > 3)
+    // `at` counts along the spine; items[at - offset] is the picture there
+    const { items, offset, front: before } = useGallery.getState()
+    if (!items.length) return
+    const at = Math.min(offset + items.length - 1, Math.max(offset, Math.round(s)))
+    const front = at - offset
+    if (before !== front) useGallery.setState({ front })
+    if (parts.ambient !== items[front].accent) ambientTarget.set((parts.ambient = items[front].accent))
+    photos.update(items, front, Math.abs(scroll.velocity) > 3)
 
     // which card is under the pointer: ray against each card's face, nearest wins
-    let hit = -1
+    let hit = NOTHING
     let hx = 0
     let hy = 0
     if (pointer.present && pointer.onScene) {
@@ -157,15 +159,24 @@ function Spiral({ items, source }: { items: GalleryItem[]; source: GallerySource
 
     const angleStep = THREE.MathUtils.degToRad(config.spine.cardAngle)
     const narrow = state.size.width / state.size.height < 0.8
-    const first = front - (POOL - AHEAD) + 1
+    const first = at - (POOL - AHEAD) + 1
     for (let i = first; i < first + POOL; i++) {
       const card = pool.cards[mod(i, POOL)]
-      const item = items[i]
+      const item = items[i - offset]
       card.group.visible = !!item
-      if (!item) continue
+      if (!item) {
+        card.index = NaN
+        continue
+      }
       const u = card.material.uniforms
-      if (card.index !== i) {
+      if (card.index === i && card.item !== item && card.item?.id === item.id) {
+        // same picture, new details: it has just been sorted, moved or renamed
+        if (card.item.title !== item.title || card.item.category !== item.category) card.text.draw(item)
+        card.item = item
+      }
+      if (card.index !== i || card.item !== item) {
         card.index = i
+        card.item = item
         // keep the photo's shape within 3:4 .. 16:10, equal area, crop only beyond that
         const aspect = item.width / item.height
         const shape = Math.min(1.6, Math.max(0.75, aspect))
@@ -183,7 +194,7 @@ function Spiral({ items, source }: { items: GalleryItem[]; source: GallerySource
         card.label.position.set(-u.uSize.value.x / 2 + w / 2 - 0.12, -h / 2 - 0.33, c.textLift)
       }
 
-      const map = photos.best(i)
+      const map = photos.best(item.id)
       u.uMap.value = map
       u.uShow.value = map ? Math.min(1, u.uShow.value + dt * 1.4) : 0
 

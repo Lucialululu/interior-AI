@@ -14,57 +14,66 @@ type Slot = { texture: THREE.Texture | null; loading: boolean; failedAt: number 
  * nearest first, sharper ones as a card approaches, and frees the far ones.
  */
 export class PhotoCache {
-  private slots: Slot[]
+  private slots = new Map<string, Slot[]>()
+  private order = new Map<string, number>()
+  private items: GalleryItem[] = []
   private loading = 0
   private center = 0
   private disposed = false
 
   constructor(
-    private items: GalleryItem[],
     private source: GallerySource,
     private gl: THREE.WebGLRenderer,
-  ) {
-    this.slots = Array.from({ length: items.length * LEVELS }, () => ({ texture: null, loading: false, failedAt: -Infinity }))
-  }
+  ) {}
 
   /** Sharpest version currently in memory, or null. */
-  best(index: number) {
-    for (let l = LEVELS - 1; l >= 0; l--) {
-      const t = this.slots[index * LEVELS + l].texture
-      if (t) return t
-    }
+  best(id: string) {
+    const slots = this.slots.get(id)
+    if (slots) for (let l = LEVELS - 1; l >= 0; l--) if (slots[l].texture) return slots[l].texture
     return null
   }
 
+  private distance(id: string) {
+    const i = this.order.get(id)
+    return i === undefined ? Infinity : Math.abs(i - this.center)
+  }
+
   /** Call once per frame. While moving fast only small versions are fetched. */
-  update(center: number, fast: boolean) {
+  update(items: GalleryItem[], center: number, fast: boolean) {
+    if (items !== this.items) {
+      this.items = items
+      this.order = new Map(items.map((it, i) => [it.id, i]))
+    }
     this.center = center
-    for (let i = 0; i < this.items.length; i++) {
-      const d = Math.abs(i - center)
-      for (let l = 0; l < LEVELS; l++) {
-        const s = this.slots[i * LEVELS + l]
-        if (s.texture && d > KEEP[l]) this.free(s)
-      }
+    for (const [id, slots] of this.slots) {
+      const d = this.distance(id)
+      slots.forEach((s, l) => d > KEEP[l] && this.free(s))
+      if (d === Infinity && !slots.some((s) => s.loading)) this.slots.delete(id)
     }
     for (let l = 0; l < (fast ? 1 : LEVELS); l++)
       for (let d = 0; d <= WANT[l]; d++)
         for (let side = d === 0 ? 1 : -1; side <= 1; side += 2) {
           if (this.loading >= MAX_LOADING) return
-          const i = center + d * side
-          if (i >= 0 && i < this.items.length) this.load(i, l)
+          const item = items[center + d * side]
+          if (item) this.load(item, l)
         }
   }
 
-  private load(i: number, l: number) {
-    const s = this.slots[i * LEVELS + l]
+  private load(item: GalleryItem, l: number) {
+    let slots = this.slots.get(item.id)
+    if (!slots) {
+      slots = Array.from({ length: LEVELS }, () => ({ texture: null, loading: false, failedAt: -Infinity }))
+      this.slots.set(item.id, slots)
+    }
+    const s = slots[l]
     if (s.texture || s.loading || performance.now() - s.failedAt < 5000) return
     s.loading = true
     this.loading++
     this.source
-      .photo(this.items[i], l)
+      .photo(item, l)
       .then((blob) => createImageBitmap(blob, { imageOrientation: 'flipY', premultiplyAlpha: 'none' }))
       .then((bitmap) => {
-        if (this.disposed || Math.abs(i - this.center) > KEEP[l]) return bitmap.close()
+        if (this.disposed || this.distance(item.id) > KEEP[l]) return bitmap.close()
         const t = new THREE.Texture(bitmap)
         t.flipY = false
         t.colorSpace = THREE.SRGBColorSpace
@@ -75,7 +84,7 @@ export class PhotoCache {
       })
       .catch((e) => {
         s.failedAt = performance.now()
-        console.warn('photo failed to load', this.items[i].id, e)
+        console.warn('photo failed to load', item.id, e)
       })
       .finally(() => {
         s.loading = false
@@ -97,6 +106,6 @@ export class PhotoCache {
 
   dispose() {
     this.disposed = true
-    this.slots.forEach((s) => this.free(s))
+    this.slots.forEach((slots) => slots.forEach((s) => this.free(s)))
   }
 }

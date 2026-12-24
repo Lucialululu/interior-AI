@@ -32,3 +32,6 @@ backups/
 .idea/
 .vscode/*
 !.vscode/extensions.json
+
+# Local Claude Code settings
+.claude/settings.local.json
