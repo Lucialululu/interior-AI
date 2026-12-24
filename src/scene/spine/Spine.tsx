@@ -134,7 +134,7 @@ export function Spine() {
     const mo = config.motion
     const t = state.clock.elapsedTime
     const s = scroll.current
-    const shift = s * c.cardStep
+    const shift = s * (state.size.width / state.size.height < 0.8 ? c.narrowStep : c.cardStep)
     const cardAngle = THREE.MathUtils.degToRad(c.cardAngle)
     spineState.rotation = -s * cardAngle + Math.sin(t * 0.21) * mo.idleTurn * motion.amount
     spineState.shift = shift

@@ -50,9 +50,9 @@ export function createApp(o: { gallery: Gallery; queue: Queue; auth: Auth; chang
   })
   app.use('/api/*', async (c, next) => (auth.allowed(c) ? next() : c.json({ error: 'Passcode needed.' }, 401)))
 
-  app.get('/api/gallery', (c) => {
+  app.get('/api/gallery', async (c) => {
     c.header('Cache-Control', 'no-store')
-    return c.json({ categories: gallery.categories(), images: gallery.images(), problem: queue.problem })
+    return c.json({ categories: gallery.categories(), images: gallery.images(), problem: queue.problem, trashed: await gallery.trashed() })
   })
 
   app.get('/api/images/:id/:file', async (c) => {
@@ -94,6 +94,12 @@ export function createApp(o: { gallery: Gallery; queue: Queue; auth: Auth; chang
     await gallery.remove(c.req.param('id'))
     changes.emit()
     return c.json({ ok: true })
+  })
+
+  app.delete('/api/trash', async (c) => {
+    const erased = await gallery.emptyTrash()
+    changes.emit()
+    return c.json({ erased })
   })
 
   app.post('/api/images/:id/retry', (c) => {

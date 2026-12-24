@@ -195,7 +195,7 @@ function Facts({ item }: { item: GalleryItem }) {
           </dl>
           {readOnly ? null : mode === 'delete' ? (
             <div role="group" aria-label="Confirm">
-              <p>Delete this picture from the gallery?</p>
+              <p>Delete this picture? It stays in the trash until you empty that from the room list.</p>
               <div className="row">
                 <button type="button" className="pill" disabled={busy} onClick={() => void remove()}>
                   Delete

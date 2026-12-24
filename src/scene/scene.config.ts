@@ -25,6 +25,7 @@ export const config = {
     scale: 0.72,
     pivotZ: 0.7, // spine axis sits between body and canal
     cardStep: 1.4, // world y per card: spine moves with the spiral
+    narrowStep: 2.9, // on tall screens, where cards follow one another down instead of round
     cardAngle: 60, // degrees per card: spine rotates with the spiral
     twistPerVertebra: 0.24, // radians of gradual axial twist per segment
     tilt: 0.045, // random tilt per vertebra
@@ -92,7 +93,12 @@ export const config = {
   },
   cards: {
     radius: 3.2,
-    area: 9.2, // square world units; every card has the same area whatever its shape
+    area: 9.2, // square world units of the small cards, in the photo's own shape
+    wide: 1.6, // width / height of every card in the spiral; opening one shows the whole photo
+    wideArea: 15,
+    spread: 5.1, // the spiral is an oval this wide (radius is its depth), so wide cards clear the front one
+    narrowSpread: 4.4,
+    sideTurn: 0.4, // radians the cards beside the front one turn back toward the viewer
     lift: 0.25, // raises the front card a little to leave room for its title
     faceFront: 0.4, // how much a card turns to the viewer near the front
     cornerRadius: 0.17,
@@ -111,8 +117,9 @@ export const config = {
     hoverLift: 0.16, // and how far it comes forward
     bend: 0.07, // bow at speed
     textWidth: 3.1,
+    wideText: 3.9, // titles under the wide cards
     textLift: 0.32, // how far the title floats in front of the card
-    narrowScale: 1.25, // phones
+    narrowScale: 1.16, // phones
   },
   coil: {
     // the same cards, small and close round the spine, on the room list

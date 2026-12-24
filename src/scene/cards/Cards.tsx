@@ -81,18 +81,22 @@ export function createPool(shared: CardKit['shared'], size: number) {
 }
 type PoolCard = ReturnType<typeof createPool>['cards'][number]
 
-/** Gives a card the picture's shape: equal area, within 3:4 .. 16:10 unless `whole` is above 0. */
-export function shapeCard(card: PoolCard, item: GalleryItem, whole = 0) {
+/**
+ * Small cards keep roughly the picture's shape (3:4 .. 16:10). `wide` takes them to
+ * the spiral's wide format, filled by the photo; `whole` opens that to the full photo.
+ */
+export function shapeCard(card: PoolCard, item: GalleryItem, whole = 0, wide = 0) {
+  const c = config.cards
   const aspect = item.width / item.height
-  const limited = Math.min(1.6, Math.max(0.75, aspect))
-  const h = Math.sqrt(config.cards.area / limited)
+  const limited = THREE.MathUtils.lerp(Math.min(1.6, Math.max(0.75, aspect)), c.wide, wide)
+  const h = Math.sqrt(THREE.MathUtils.lerp(c.area, c.wideArea, wide) / limited)
   const shape = limited + (aspect - limited) * whole
   const u = card.material.uniforms
   u.uSize.value.set(h * shape, h)
   u.uCrop.value.set(aspect > shape ? shape / aspect : 1, aspect < shape ? aspect / shape : 1)
-  const w = config.cards.textWidth
+  const w = THREE.MathUtils.lerp(c.textWidth, c.wideText, wide)
   card.label.scale.set(w, w / TEXT_ASPECT, 1)
-  card.label.position.set((-h * limited) / 2 + w / 2 - 0.12, -h / 2 - 0.33, config.cards.textLift)
+  card.label.position.set((-h * limited) / 2 + w / 2 - 0.12, -h / 2 - 0.33 - 0.06 * wide, c.textLift)
 }
 
 /** Settles the open picture into its place on the page, exactly facing the camera. */
@@ -228,6 +232,7 @@ function Spiral({ source, kit }: { source: GallerySource; kit: CardKit }) {
     const narrow = state.size.width / state.size.height < 0.8
     const k = config.coil
     const radius = THREE.MathUtils.lerp(c.radius, k.radius, coil)
+    const across = THREE.MathUtils.lerp(narrow ? c.narrowSpread : c.spread, k.radius, coil)
     const first = at - (POOL - AHEAD) + 1
     for (let i = first; i < first + POOL; i++) {
       const card = pool.cards[mod(i, POOL)]
@@ -261,7 +266,7 @@ function Spiral({ source, kit }: { source: GallerySource; kit: CardKit }) {
         continue
       }
       const opened = item.id === stage.openId && !beyond ? stage.open : 0
-      shapeCard(card, item, opened)
+      shapeCard(card, item, opened, 1 - coil)
 
       const map = photos.best(item.id)
       u.uMap.value = map
@@ -278,10 +283,10 @@ function Spiral({ source, kit }: { source: GallerySource; kit: CardKit }) {
         card.group.visible = false
         continue
       }
-      const y = -d * THREE.MathUtils.lerp(config.spine.cardStep, narrow ? k.narrowStep : k.step, coil)
+      const y = -d * THREE.MathUtils.lerp(narrow ? config.spine.narrowStep : config.spine.cardStep, narrow ? k.narrowStep : k.step, coil)
       const angle = d * THREE.MathUtils.lerp(angleStep, k.angle, coil) + trailingTurn(y, angleStep)
       card.group.position.set(
-        Math.sin(angle) * radius + spinePathX(y, state.clock.elapsedTime) * (1 - near),
+        Math.sin(angle) * across + spinePathX(y, state.clock.elapsedTime) * (1 - near),
         y + c.lift + (narrow ? k.narrowLift * coil : 0) + Math.sin(state.clock.elapsedTime * 0.5 + i * 1.9) * 0.03 * motion.amount,
         Math.cos(angle) * radius,
       )
@@ -301,7 +306,7 @@ function Spiral({ source, kit }: { source: GallerySource; kit: CardKit }) {
       card.group.position.z += Math.cos(angle) * lift
 
       // face outward, but look at the viewer while near the front
-      card.group.rotation.set(card.ty * motion.amount + Math.sin(seed) * 0.9 * away, Math.cos(seed * 2.3) * 1.2 * away + angle * (1 - c.faceFront * near) + card.tx * motion.amount, -motion.flex * 0.05 * motion.amount)
+      card.group.rotation.set(card.ty * motion.amount + Math.sin(seed) * 0.9 * away, Math.cos(seed * 2.3) * 1.2 * away + angle * (1 - c.faceFront * near) - (narrow ? 0 : c.sideTurn * Math.sin(angle) * (1 - coil)) + card.tx * motion.amount, -motion.flex * 0.05 * motion.amount)
       card.group.scale.setScalar(THREE.MathUtils.lerp(narrow ? c.narrowScale : 1, narrow ? k.narrowScale : k.scale, coil) * (1 - 0.25 * away))
       if (opened > 0) present(card, state.camera as THREE.PerspectiveCamera, state.size.width, state.size.height, opened)
 

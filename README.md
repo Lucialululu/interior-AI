@@ -17,7 +17,7 @@ Glass cards spiral around a glass spine with coral growing off it, on your own c
 **[Quick start](#quick-start)** · [Look around](#look-around) · [On your phone](#on-your-phone) · [Organise](#organise) · [How it works](#how-it-works) · [Privacy](#privacy) · [Development](#development)
 
 <div align="center">
-  <img src="./docs/img/spiral.webp" alt="The spiral: a picture of an orange sofa in front, more glass cards turning away around a glass spine with pink and teal coral" width="100%"/>
+  <img src="./docs/img/spiral.webp" alt="The spiral: a wide glass card reading Evening Light in front, more glass cards turning away around a glass spine with pink and teal coral" width="100%"/>
 </div>
 
 <div align="center">
@@ -29,7 +29,7 @@ Glass cards spiral around a glass spine with coral growing off it, on your own c
 </div>
 
 > [!NOTE]
-> The rooms in these screenshots are drawings made by the app's demo mode. No real library is shown here, and none is in this repository.
+> The lettered glass cards in these screenshots are samples from the app's demo mode. Your own photos go in their place. No real library is shown here, and none is in this repository.
 
 ## Quick start
 
@@ -58,18 +58,18 @@ npm start
 It prints an address for this computer, and an address with a QR code for your phone. Open one, choose **Upload an image**, and drop in some pictures: JPEG, PNG, WebP or HEIC.
 
 > [!TIP]
-> Just curious? Run `npm run dev` and open <http://localhost:5173/?demo>. It shows drawn rooms, and needs no passcode, pictures or Claude.
+> Just curious? Run `npm run dev` and open <http://localhost:5173/?demo>. It shows sample cards, and needs no passcode, pictures or Claude.
 
 ## Look around
 
 <table>
   <tr>
-    <td width="50%"><img src="./docs/img/rooms.webp" alt="The list of rooms, with pictures of shelves wrapped around the spine"/></td>
+    <td width="50%"><img src="./docs/img/rooms.webp" alt="The list of rooms, with small glass cards wrapped around the spine"/></td>
     <td width="50%"><img src="./docs/img/picture.webp" alt="One picture, large, with its room, style, materials and colours beside it"/></td>
   </tr>
   <tr>
     <td><b>Pick a room.</b> Point at one and its pictures wrap around the spine. Choose it to fly in.</td>
-    <td><b>Open a picture.</b> It settles large and clean, with its room, tags and colours beside it. Edit or delete it there.</td>
+    <td><b>Open a picture.</b> In the spiral every card is wide and filled by its photo; opened, you see the whole photo, with its room, tags and colours beside it. Edit or delete it there.</td>
   </tr>
   <tr>
     <td><img src="./docs/img/grid.webp" alt="All pictures in a plain grid"/></td>
@@ -87,6 +87,7 @@ It prints an address for this computer, and an address with a QR code for your p
 | Open the front picture | click it, or press Tab until **Open** appears, then Enter |
 | Close it again | Escape, **Close**, or scroll on |
 | Add pictures | drop them anywhere in the window |
+| Erase deleted pictures | **Empty trash**, under the list of rooms |
 
 If movement is not smooth, the app lowers its own detail after a few seconds. If your system asks for reduced motion, the camera flights become simple fades.
 
@@ -117,6 +118,7 @@ npm run gallery -- images shelves                      # what is in a room
 npm run gallery -- add "Hallway" "Entrances, stairs"   # a new room; Claude reads the description
 npm run gallery -- merge "Office" "Misc"               # move everything over, remove the first
 npm run gallery -- import ~/Pictures/rooms             # add a whole folder
+npm run gallery -- empty-trash --yes                   # erase deleted pictures for good
 npm run gallery -- help                                # everything else
 ```
 
@@ -159,6 +161,7 @@ flowchart LR
 - Pictures, database and backups stay in `data/library/`, which git ignores.
 - To sort a picture, Claude sees a copy of at most 1024 pixels, along with your room names, descriptions and counts, and the titles in your latest corrections. Nothing else leaves your computer.
 - While sorting, Claude can read that batch of pictures and nothing else: no shell, no editing, no web.
+- Deleted pictures move to `data/library/files/trash/` until you choose **Empty trash**. That erases the gallery's copies for good; the file you uploaded from, in Downloads or on your phone, is never touched.
 - Other devices need your passcode.
 
 > [!CAUTION]
@@ -174,7 +177,7 @@ npm run build
 
 | Add to the address | For |
 |---|---|
-| `?demo` | drawn rooms instead of your library |
+| `?demo` | sample cards instead of your library |
 | `?tune` | a panel with the visual settings |
 | `?quality=0` to `4` | holding one level of detail |
 

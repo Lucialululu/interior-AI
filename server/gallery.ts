@@ -145,6 +145,15 @@ export class Gallery {
     await this.storage.remove([row.original, ...SIZES.map((s) => `${id}/${s}.webp`)])
   }
 
+  trashed() {
+    return this.storage.trashed()
+  }
+
+  /** Erases deleted pictures from the disk. There is no way back. */
+  emptyTrash() {
+    return this.storage.emptyTrash()
+  }
+
   // ---------- the user's own changes: these always win over Claude ----------
 
   move(ids: string[], ref: string) {

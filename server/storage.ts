@@ -1,4 +1,4 @@
-import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
+import { mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 
 /** Where picture files live. Swap this to move to cloud storage. */
@@ -7,6 +7,10 @@ export interface Storage {
   get(key: string): Promise<Buffer>
   /** takes files out of the gallery; local storage keeps them in a trash folder */
   remove(keys: string[]): Promise<void>
+  /** how many deleted pictures are still kept */
+  trashed(): Promise<number>
+  /** erases them for good; returns how many there were */
+  emptyTrash(): Promise<number>
 }
 
 export class LocalStorage implements Storage {
@@ -32,5 +36,18 @@ export class LocalStorage implements Storage {
         if (e.code !== 'ENOENT') throw e
       })
     }
+  }
+  async trashed() {
+    // one folder per picture
+    const all = await readdir(join(this.root, 'trash'), { withFileTypes: true }).catch((e: NodeJS.ErrnoException) => {
+      if (e.code === 'ENOENT') return []
+      throw e
+    })
+    return all.filter((d) => d.isDirectory()).length
+  }
+  async emptyTrash() {
+    const count = await this.trashed()
+    await rm(join(this.root, 'trash'), { recursive: true, force: true })
+    return count
   }
 }

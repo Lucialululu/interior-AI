@@ -13,6 +13,7 @@ Look
   images [category]                   pictures: id, category, title, tags
   show <id>                           everything about one picture
   corrections                         your 10 latest corrections
+  trash                               how many deleted pictures are still kept
 
 Change
   move <category> <id> [<id> ...]     file pictures by hand (Claude will not move them again)
@@ -24,13 +25,14 @@ Change
   retry <id> [<id> ...]               let Claude sort these again
   import <folder>                     add every picture in a folder
   backup                              copy the database
+  empty-trash --yes                   erase deleted pictures from this computer for good
 
 Moving more than 5 pictures, or merging, backs up the database first.
 Add --json to any "look" command for machine-readable output.`
 
 const args = process.argv.slice(2)
 const json = args.includes('--json')
-const [command = 'help', ...rest] = args.filter((a) => a !== '--json')
+const [command = 'help', ...rest] = args.filter((a) => a !== '--json' && a !== '--yes')
 const need = (n: number) => {
   if (rest.length < n) throw new GalleryError(`"${command}" needs more. Try: npm run gallery -- help`)
 }
@@ -117,6 +119,13 @@ async function main() {
         }
         return console.log(`Added ${quoted(added)}${same ? `, skipped ${same} already in the gallery` : ''}. They are sorted while the app is running.`)
       }
+      case 'trash': {
+        const trashed = await g.trashed()
+        return print({ trashed }, () => `${quoted(trashed)} in the trash.`)
+      }
+      case 'empty-trash':
+        if (!args.includes('--yes')) throw new GalleryError(`This erases ${quoted(await g.trashed())} for good. To go ahead: npm run gallery -- empty-trash --yes`)
+        return console.log(`Erased ${quoted(await g.emptyTrash())}.`)
       case 'backup':
         return backup()
       default:

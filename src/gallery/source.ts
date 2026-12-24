@@ -32,6 +32,8 @@ export type Listing = {
   failed: { id: string; name: string; reason: string }[]
   /** set while Claude cannot be reached */
   problem: { reason: string; retryAt: string } | null
+  /** deleted pictures still kept on the computer */
+  trashed: number
 }
 
 /** The server wants the passcode. */
@@ -77,10 +79,11 @@ export async function api<T>(path: string, init?: RequestInit): Promise<T> {
 
 export class ServerSource implements GallerySource {
   async list(): Promise<Listing> {
-    const { images, categories, problem } = await api<{
+    const { images, categories, problem, trashed } = await api<{
       images: ServerImage[]
       categories: Room[]
       problem: Listing['problem']
+      trashed: number
     }>('/gallery')
     const names = new Map(categories.map((c) => [c.id, c.name]))
     const pending = (i: ServerImage) => i.status === 'queued' || i.status === 'sorting'
@@ -103,6 +106,7 @@ export class ServerSource implements GallerySource {
       unsorted: images.filter(pending).length,
       failed: images.filter((i) => i.status === 'failed').map((i) => ({ id: i.id, name: i.fileName, reason: i.error ?? 'Could not be sorted.' })),
       problem,
+      trashed,
     }
   }
   url(item: GalleryItem, level: number) {

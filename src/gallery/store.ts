@@ -36,6 +36,7 @@ export const useGallery = create<GalleryState>(() => ({
   unsorted: 0,
   failed: [],
   problem: null,
+  trashed: 0,
 }))
 
 const pick = (all: GalleryItem[], room: string | null, open: string | null) =>

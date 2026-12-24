@@ -1,7 +1,8 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { previewRoom } from '../flow/director'
 import { useRoute } from '../flow/route'
-import { useGallery } from '../gallery/store'
+import { api } from '../gallery/source'
+import { refresh, useGallery } from '../gallery/store'
 import { Link } from './Link'
 
 function useRooms() {
@@ -40,7 +41,54 @@ export function Rooms() {
           ))}
         </ul>
       )}
+      <Trash />
     </section>
+  )
+}
+
+/** Deleted pictures wait in a trash folder until they are erased here. */
+function Trash() {
+  const count = useGallery((s) => s.trashed)
+  const [asking, setAsking] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  if (!count) return null
+  const them = `${count} deleted picture${count === 1 ? '' : 's'}`
+  const erase = async () => {
+    setBusy(true)
+    setError('')
+    try {
+      await api('/trash', { method: 'DELETE' })
+      await refresh()
+      setAsking(false)
+    } catch (e) {
+      setError((e as Error).message)
+    }
+    setBusy(false)
+  }
+  return (
+    <div className="trash">
+      {asking ? (
+        <div role="group" aria-label="Confirm">
+          <p>Erase {them} from the computer for good? This cannot be undone.</p>
+          <div className="row">
+            <button type="button" className="pill" disabled={busy} onClick={() => void erase()}>
+              Erase
+            </button>
+            <button type="button" className="text" autoFocus onClick={() => setAsking(false)}>
+              Keep them
+            </button>
+          </div>
+          <p className="error" role="alert">
+            {error}
+          </p>
+        </div>
+      ) : (
+        <button type="button" className="text" onClick={() => setAsking(true)}>
+          Empty trash ({count})
+        </button>
+      )}
+    </div>
   )
 }
 

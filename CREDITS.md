@@ -14,6 +14,6 @@
 
 ## Pictures
 
-The rooms in `?demo` and in the README are drawn by `src/gallery/demo.ts`, and `docs/img/banner.svg` was made for this project. Original work.
+The sample cards in `?demo` and in the README are drawn by `src/gallery/demo.ts`, and `docs/img/banner.svg` was made for this project. Original work.
 
 No third-party code, shaders, models, fonts, video or branding from the visual reference site are used.
