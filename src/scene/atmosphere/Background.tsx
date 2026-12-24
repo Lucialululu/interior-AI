@@ -1,7 +1,6 @@
 import { useFrame } from '@react-three/fiber'
 import { useMemo } from 'react'
 import * as THREE from 'three'
-import { ambientTarget } from './ambient'
 import { config, configMeta } from '../scene.config'
 import { stage } from '../../flow/stage'
 import { glslNoise } from '../../shaders/noise'
@@ -23,7 +22,7 @@ export function Background() {
         uA: { value: new THREE.Color(b.cornerA) },
         uB: { value: new THREE.Color(b.cornerB) },
         uC: { value: new THREE.Color(b.cornerC) },
-        uAmbient: { value: ambientTarget.clone() },
+        uAmbient: { value: new THREE.Color(stage.light) },
         uFollow: { value: config.ambient.intensity },
         uStrength: { value: b.cornerStrength },
         uSize: { value: b.cornerSize },
@@ -76,15 +75,16 @@ export function Background() {
     })
   }, [])
 
-  let seen = -1
+  const parts = useMemo(() => ({ seen: -1, light: '', target: new THREE.Color() }), [])
   useFrame((state, dt) => {
     const u = mat.uniforms
-    u.uAmbient.value.lerp(ambientTarget, 1 - Math.exp(-config.ambient.ease * dt))
+    if (parts.light !== stage.light) parts.target.set((parts.light = stage.light))
+    u.uAmbient.value.lerp(parts.target, 1 - Math.exp(-config.ambient.ease * dt))
     u.uFollow.value = Math.min(1, config.ambient.intensity + stage.tint)
     u.uTime.value = state.clock.elapsedTime
     u.uAspect.value = state.size.width / state.size.height
-    if (seen !== configMeta.version) {
-      seen = configMeta.version
+    if (parts.seen !== configMeta.version) {
+      parts.seen = configMeta.version
       const b = config.background
       u.uBase.value.set(b.base)
       u.uA.value.set(b.cornerA)

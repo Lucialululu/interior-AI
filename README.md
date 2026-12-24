@@ -26,6 +26,10 @@ If the page does not load, the computer's firewall is probably blocking it. On a
 
 **Away from home**, use a private network such as [Tailscale](https://tailscale.com): install it on both devices, sign in to the same account, and open `http://<computer's Tailscale name>:8787`. Do not open a port on your router or use a public tunnel. The connection at home is plain HTTP, so only use it on a network you trust.
 
+## Looking around
+
+Scroll, drag or use the arrow keys to move along the spine; click the front picture to open it. The small squares in the menu switch to a plain grid, which is also what you get where 3D does not work. If the picture is not moving smoothly, the app lowers its own detail after a few seconds.
+
 ## Organising
 
 ```sh
@@ -47,4 +51,4 @@ To back everything up, stop the app and copy `data/library/`.
 
 ## Development
 
-`npm run dev` opens the app at http://localhost:5173, on this computer only. Add `?tune` for the visual settings panel or `?demo` for drawn stand-in pictures. Credits are in [CREDITS.md](CREDITS.md).
+`npm run dev` opens the app at http://localhost:5173, on this computer only. Add `?tune` for the visual settings panel, `?demo` for drawn stand-in pictures, or `?quality=0` to `4` to hold one level of detail. Credits are in [CREDITS.md](CREDITS.md).

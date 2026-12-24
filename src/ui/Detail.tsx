@@ -4,6 +4,7 @@ import { closePicture, useRoute } from '../flow/route'
 import { stage } from '../flow/stage'
 import { api, type GalleryItem, type Tags } from '../gallery/source'
 import { readOnly, refresh, useGallery } from '../gallery/store'
+import { isFlat, useView } from '../state/view'
 
 const date = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })
 const GROUPS: [keyof Tags, string][] = [
@@ -17,6 +18,8 @@ const split = (s: string) => [...new Set(s.split(',').map((x) => x.trim().toLowe
 export function Detail() {
   const open = useRoute((s) => s.open)
   const found = useGallery((s) => (open ? s.byId.get(open) : undefined))
+  const source = useGallery((s) => s.source)
+  const flat = useView(isFlat)
   const ready = useGallery((s) => s.phase === 'ready')
   const [last, setLast] = useState<GalleryItem | null>(null) // stays readable while it fades out
   const place = useRef<HTMLDivElement>(null)
@@ -46,6 +49,13 @@ export function Detail() {
 
   useEffect(() => {
     if (!on) return
+    const key = (e: KeyboardEvent) => e.key === 'Escape' && closePicture()
+    window.addEventListener('keydown', key)
+    return () => window.removeEventListener('keydown', key)
+  }, [on])
+
+  useEffect(() => {
+    if (!on) return
     const before = document.activeElement as HTMLElement | null
     close.current?.focus({ preventScroll: true })
     return () => before?.focus?.({ preventScroll: true })
@@ -58,7 +68,9 @@ export function Detail() {
 
   return (
     <section className={`screen detail${on ? ' is-on' : ''}`} inert={!on} aria-label={item?.title ?? 'Picture'}>
-      <div className="detail__photo" ref={place} role="img" aria-label={item?.title} />
+      <div className="detail__photo" ref={place} role={flat ? undefined : 'img'} aria-label={flat ? undefined : item?.title}>
+        {flat && item && source && <img src={source.url(item, 2)} alt={item.title} />}
+      </div>
       <button type="button" className="pill detail__close" data-magnetic ref={close} onClick={closePicture}>
         Close
       </button>

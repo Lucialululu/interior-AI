@@ -19,6 +19,7 @@ export class PhotoCache {
   private items: GalleryItem[] = []
   private loading = 0
   private center = 0
+  private round = false
   private disposed = false
 
   constructor(
@@ -35,11 +36,14 @@ export class PhotoCache {
 
   private distance(id: string) {
     const i = this.order.get(id)
-    return i === undefined ? Infinity : Math.abs(i - this.center)
+    if (i === undefined) return Infinity
+    const d = Math.abs(i - this.center)
+    return this.round ? Math.min(d, this.items.length - d) : d
   }
 
-  /** Call once per frame. While moving fast only small versions are fetched. */
-  update(items: GalleryItem[], center: number, fast: boolean) {
+  /** Call once per frame. `round`: the last picture is followed by the first. While moving fast only small versions are fetched. */
+  update(items: GalleryItem[], center: number, fast: boolean, round = false) {
+    this.round = round
     if (items !== this.items) {
       this.items = items
       this.order = new Map(items.map((it, i) => [it.id, i]))
@@ -54,7 +58,8 @@ export class PhotoCache {
       for (let d = 0; d <= WANT[l]; d++)
         for (let side = d === 0 ? 1 : -1; side <= 1; side += 2) {
           if (this.loading >= MAX_LOADING) return
-          const item = items[center + d * side]
+          const at = center + d * side
+          const item = items[round ? ((at % items.length) + items.length) % items.length : at]
           if (item) this.load(item, l)
         }
   }
@@ -69,8 +74,11 @@ export class PhotoCache {
     if (s.texture || s.loading || performance.now() - s.failedAt < 5000) return
     s.loading = true
     this.loading++
-    this.source
-      .photo(item, l)
+    fetch(this.source.url(item, l))
+      .then((res) => {
+        if (!res.ok) throw new Error(String(res.status))
+        return res.blob()
+      })
       .then((blob) => createImageBitmap(blob, { imageOrientation: 'flipY', premultiplyAlpha: 'none' }))
       .then((bitmap) => {
         if (this.disposed || this.distance(item.id) > KEEP[l]) return bitmap.close()

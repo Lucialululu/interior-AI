@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
+import { previewRoom } from '../flow/director'
 import { useRoute } from '../flow/route'
-import { preview } from '../flow/stage'
 import { useGallery } from '../gallery/store'
 import { Link } from './Link'
 
@@ -10,7 +10,7 @@ function useRooms() {
   return [{ id: null, name: 'View all', count: total }, ...rooms.filter((r) => r.count > 0)]
 }
 
-/** Every category with pictures in it; pointing at one floats a few beside the spine. */
+/** Every category with pictures in it; pointing at one winds its pictures round the spine. */
 export function Rooms() {
   const on = useRoute((s) => s.screen === 'rooms')
   const rooms = useRooms()
@@ -30,8 +30,8 @@ export function Rooms() {
             <li key={r.id ?? 'all'}>
               <Link
                 to={{ screen: 'gallery', room: r.id }}
-                onPointerEnter={() => (preview.room = r.id)}
-                onFocus={() => (preview.room = r.id)}
+                onPointerEnter={(e) => e.pointerType === 'mouse' && previewRoom(r.id)}
+                onFocus={() => previewRoom(r.id)}
               >
                 {r.name}
                 <span>{r.count}</span>

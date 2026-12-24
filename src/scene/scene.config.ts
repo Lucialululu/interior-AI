@@ -114,6 +114,19 @@ export const config = {
     textLift: 0.32, // how far the title floats in front of the card
     narrowScale: 1.25, // phones
   },
+  coil: {
+    // the same cards, small and close round the spine, on the room list
+    radius: 2.85,
+    scale: 0.6,
+    angle: 0.8, // radians between cards
+    step: 0.5, // world y per card
+    paint: 0.22, // how far cards at the side still turn painterly
+    turn: 0.26, // cards per second it winds by itself
+    // on tall screens, where the list takes the lower half
+    narrowScale: 0.74,
+    narrowStep: 0.72,
+    narrowLift: 2.7,
+  },
   post: {
     saturation: 0.95, // of the scene; never touches the front photo
     msaa: 4, // at 1x pixel density (applies on reload)

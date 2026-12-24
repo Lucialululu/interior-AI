@@ -6,10 +6,12 @@ import { FinishEffect } from './FinishEffect'
 import { config, configMeta } from '../scene.config'
 import { stage } from '../../flow/stage'
 import { motion } from '../../state/motion'
+import { LEVELS, quality, useQuality } from '../../state/quality'
 import { scroll } from '../../state/scroll'
 
 export function Post() {
   const p = config.post
+  const glow = useQuality((s) => LEVELS[s.level].bloom)
   const bloom = useRef<BloomEffect>(null)
   const finish = useMemo(() => new FinishEffect(), [])
   const seen = useRef(-1)
@@ -17,7 +19,7 @@ export function Post() {
 
   useFrame(({ gl }) => {
     const c = config.post
-    gl.transmissionResolutionScale = c.refractionScale
+    gl.transmissionResolutionScale = Math.min(c.refractionScale, quality().refraction)
     const speed = Math.min(1, Math.abs(scroll.velocity) / config.scroll.velocityForEffects) * motion.amount
     const amt = c.chromaticMax * (0.12 + 0.88 * speed * speed)
     finish.uniforms.get('split')!.value.set(amt, amt * 0.6)
@@ -39,14 +41,14 @@ export function Post() {
 
   return (
     <EffectComposer multisampling={window.devicePixelRatio > 1.4 ? p.msaaRetina : p.msaa}>
-      <Bloom
+      {glow ? <Bloom
         ref={bloom}
         mipmapBlur
         intensity={p.bloomIntensity}
         luminanceThreshold={p.bloomThreshold}
         luminanceSmoothing={p.bloomSmoothing}
         radius={p.bloomRadius}
-      />
+      /> : <></>}
       <primitive object={finish} />
     </EffectComposer>
   )

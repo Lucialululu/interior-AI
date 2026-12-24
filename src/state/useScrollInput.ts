@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 import { config } from '../scene/scene.config'
+import { isFlat, useView } from './view'
 import { NOTHING, pointer as mouse, trackPointer } from './pointer'
 import { closePicture, openPicture, useRoute } from '../flow/route'
 import { stage } from '../flow/stage'
@@ -21,11 +22,12 @@ export function useScrollInput() {
     const ready = () => {
       const r = useRoute.getState()
       if (r.open) closePicture()
-      return r.screen === 'gallery'
+      return r.screen === 'gallery' || r.screen === 'rooms'
     }
     const onWheel = (e: WheelEvent) => {
       if (e.ctrlKey || (e.target as HTMLElement).closest('[id^="leva"], [data-scrolls]')) return
       e.preventDefault()
+      if (isFlat(useView.getState())) return
       const dy = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY
       if (useRoute.getState().open) {
         // the tail of the scroll that led here must not close it again
@@ -38,7 +40,7 @@ export function useScrollInput() {
       nudge(dy * config.scroll.wheelSpeed)
     }
     const onDown = (e: PointerEvent) => {
-      if (pointer !== -1 || !(e.target instanceof HTMLCanvasElement) || useRoute.getState().screen !== 'gallery') return
+      if (pointer !== -1 || !(e.target instanceof HTMLCanvasElement) || !['gallery', 'rooms'].includes(useRoute.getState().screen)) return
       pointer = e.pointerId
       scroll.held = true
       lastY = e.clientY
@@ -80,7 +82,8 @@ export function useScrollInput() {
     }
     const onKey = (e: KeyboardEvent) => {
       if ((e.target as HTMLElement).closest('input, textarea, [data-scrolls]')) return
-      if (e.key === 'Escape') closePicture()
+      if (isFlat(useView.getState())) return
+      if (useRoute.getState().screen !== 'gallery') return
       if (!/^Arrow/.test(e.key) || !ready()) return
       if (e.key === 'ArrowDown' || e.key === 'ArrowRight') stepCard(1)
       if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') stepCard(-1)

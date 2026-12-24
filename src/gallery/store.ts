@@ -45,9 +45,25 @@ const pick = (all: GalleryItem[], room: string | null, open: string | null) =>
 /** What the spiral holds now; may differ from the address while cards are changing over. */
 let shown: string | null = useRoute.getState().room
 
+export const shownRoom = () => shown
+
+/** On the room list the pictures go round and round, so there is no first or last. */
+export const endless = () => useRoute.getState().screen === 'rooms'
+
 function set(items: GalleryItem[], front: number, offset: number, more: Partial<GalleryState> = {}) {
   useGallery.setState({ ...more, items, front, offset })
-  setBounds(offset, offset + Math.max(0, items.length - 1))
+  if (endless()) setBounds(-Infinity, Infinity)
+  else setBounds(offset, offset + Math.max(0, items.length - 1))
+}
+
+/** Joins the coil to the spiral: the picture in front stays exactly where it is. */
+export function unroll() {
+  const { items, offset } = useGallery.getState()
+  const n = Math.max(1, items.length)
+  const at = Math.round(scroll.target)
+  const start = offset + Math.floor((at - offset) / n) * n
+  set(items, at - start, start)
+  goTo(at)
 }
 
 /** Same pictures, brought up to date around whichever is in front. */
@@ -56,11 +72,12 @@ function update(items: GalleryItem[], more: Partial<GalleryState> = {}) {
   const current = old.items[old.front]
   const found = current ? items.findIndex((i) => i.id === current.id) : -1
   const front = found >= 0 ? found : Math.max(0, Math.min(old.front, items.length - 1))
+  const at = endless() ? Math.round(scroll.current) : old.offset + old.front
   const atNewest = old.items.length > 0 && Math.round(scroll.target) === old.offset
-  const offset = old.offset + old.front - front
+  const offset = at - front
   set(items, front, offset, more)
   // someone looking at the newest picture wants to see newer ones arrive
-  if (atNewest && offset < old.offset && !useRoute.getState().open) goTo(offset)
+  if (atNewest && !endless() && offset < old.offset && !useRoute.getState().open) goTo(offset)
 }
 
 /**

@@ -12,9 +12,12 @@ import { Spine } from './spine/Spine'
 import { VertebraStudy } from './spine/VertebraStudy'
 import { config } from './scene.config'
 import { jumpTo, scroll, stepScroll } from '../state/scroll'
+import { useRoute } from '../flow/route'
 import { stage } from '../flow/stage'
 import { motion, stepMotion } from '../state/motion'
 import { pointer } from '../state/pointer'
+import { LEVELS, useQuality, watchFrameRate } from '../state/quality'
+import { giveUpOn3D } from '../state/view'
 import { useScrollInput } from '../state/useScrollInput'
 
 const params = new URLSearchParams(location.search)
@@ -23,11 +26,17 @@ const view = params.get('view') ?? 'spine'
 if (params.has('scroll')) jumpTo(Number(params.get('scroll')))
 
 // read by scripts/motion-shots.mjs
-if (import.meta.env.DEV) Object.assign(window, { __motion: { scroll, motion, pointer, stage } })
+if (import.meta.env.DEV) Object.assign(window, { __motion: { scroll, motion, pointer, stage, useQuality } })
 
 function ScrollDriver() {
   useFrame((_, dt) => {
+    watchFrameRate(dt)
     const step = Math.min(dt, 0.1)
+    // the coil on the room list winds slowly by itself, unless it is being turned
+    if (useRoute.getState().screen === 'rooms' && !scroll.held && performance.now() / 1000 - scroll.lastInput > 0.6) {
+      scroll.target += config.coil.turn * step * motion.amount
+      scroll.rest = scroll.target
+    }
     stepScroll(step)
     // a finger drags the scene; only a mouse looks around it
     const look = pointer.present && !pointer.touch ? 1 : 0
@@ -58,17 +67,23 @@ function CameraRig() {
 }
 
 /** The one persistent WebGL canvas for the whole app. */
-export function Stage() {
+export default function Stage({ paused }: { paused: boolean }) {
   useScrollInput()
+  const dpr = useQuality((s) => LEVELS[s.level].dpr)
   const study = view === 'vertebra'
   return (
     <Canvas
-      className="stage"
-      dpr={[1, 2]}
+      className={`stage${paused ? ' is-paused' : ''}`}
+      frameloop={paused ? 'never' : 'always'}
+      dpr={[1, dpr]}
       gl={{ antialias: false, powerPreference: 'high-performance', alpha: false, stencil: false }}
       camera={{ fov: study ? 28 : config.camera.fov, position: study ? [0, 0.3, 10.5] : config.camera.position, near: 0.1, far: 80 }}
       onCreated={({ gl, scene, camera }) => {
         gl.toneMapping = THREE.NoToneMapping
+        // phones may take 3D away in the background and give it back; if not, use the grid
+        let lost = 0
+        gl.domElement.addEventListener('webglcontextlost', () => (lost = window.setTimeout(() => !document.hidden && gl.domElement.isConnected && giveUpOn3D(), 5000)))
+        gl.domElement.addEventListener('webglcontextrestored', () => clearTimeout(lost))
         scene.fog = new THREE.FogExp2(config.fog.color, config.fog.density)
         if (!study) camera.lookAt(...config.camera.lookAt)
       }}

@@ -41,7 +41,7 @@ export class Locked extends Error {}
 export interface GallerySource {
   list(): Promise<Listing>
   /** level is an index into PHOTO_SIZES */
-  photo(item: GalleryItem, level: number): Promise<Blob>
+  url(item: GalleryItem, level: number): string
   /** calls back whenever the gallery may have changed; returns the cleanup */
   watch(changed: () => void): () => void
 }
@@ -105,10 +105,8 @@ export class ServerSource implements GallerySource {
       problem,
     }
   }
-  async photo(item: GalleryItem, level: number) {
-    const res = await fetch(`/api/images/${item.id}/${PHOTO_SIZES[level]}.webp`)
-    if (!res.ok) throw new Error(`photo ${item.id}: ${res.status}`)
-    return res.blob()
+  url(item: GalleryItem, level: number) {
+    return `/api/images/${item.id}/${PHOTO_SIZES[level]}.webp`
   }
   watch(changed: () => void) {
     let events: EventSource
@@ -156,7 +154,7 @@ export class PlaceholderSource implements GallerySource {
   watch() {
     return () => {}
   }
-  async photo(item: GalleryItem, level: number) {
+  url(item: GalleryItem, level: number) {
     const k = PHOTO_SIZES[level] / Math.max(item.width, item.height)
     const c = document.createElement('canvas')
     c.width = item.width * k
@@ -171,7 +169,7 @@ export class PlaceholderSource implements GallerySource {
     g.fillRect(0, c.height * 0.78, c.width, c.height * 0.22)
     g.fillStyle = item.accent
     g.fillRect(c.width * 0.2, c.height * 0.55, c.width * 0.6, c.height * 0.27)
-    return new Promise<Blob>((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error('no blob')))))
+    return c.toDataURL('image/jpeg')
   }
 }
 

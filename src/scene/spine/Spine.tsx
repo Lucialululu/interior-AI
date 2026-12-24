@@ -7,6 +7,7 @@ import { SLOTS, rand, spinePathX, spineState } from './spineState'
 import { palette } from '../palette'
 import { config, configMeta } from '../scene.config'
 import { motion, trailingTurn } from '../../state/motion'
+import { quality } from '../../state/quality'
 import { spineSize } from '../../flow/stage'
 import { scroll } from '../../state/scroll'
 
@@ -53,6 +54,7 @@ export function Spine() {
   const mesh = useRef<THREE.InstancedMesh>(null)
   const discs = useRef<THREE.InstancedMesh>(null)
   const seen = useRef(-1)
+  const glassy = useRef(true)
   const frames = useRef(0)
 
   const aVar = useMemo(() => new THREE.InstancedBufferAttribute(new Float32Array(SLOTS * 4), 4), [])
@@ -103,9 +105,19 @@ export function Spine() {
   useFrame((state) => {
     const c = config.spine
     bone.uniforms.uTime.value = state.clock.elapsedTime
-    if (seen.current !== configMeta.version) {
+    const { glass } = quality()
+    if (seen.current !== configMeta.version || glassy.current !== glass) {
       seen.current = configMeta.version
+      glassy.current = glass
       bone.sync()
+      // the light version: no look-through pass, just dark gloss the scene shows through a little
+      if (!glass) {
+        bone.material.transmission = 0
+        bone.material.color.set('#2b3d45')
+        bone.material.transparent = true
+        bone.material.opacity = 0.86
+        bone.material.needsUpdate = true
+      }
       discMat.color.set(c.discColor)
       discMat.opacity = c.discOpacity
     }

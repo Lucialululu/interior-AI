@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { openPicture, useRoute } from '../flow/route'
 import { useGallery } from '../gallery/store'
+import { isFlat, useView } from '../state/view'
 import { scroll, stepCard } from '../state/scroll'
 
 /** Slim position marker on the right edge, with the count beside it. */
@@ -21,7 +22,8 @@ export function Progress() {
     return () => cancelAnimationFrame(id)
   }, [total])
 
-  const on = useRoute((s) => s.screen === 'gallery' && !s.open)
+  const flat = useView(isFlat)
+  const on = useRoute((s) => s.screen === 'gallery' && !s.open) && !flat
 
   if (!total) return null
   return (

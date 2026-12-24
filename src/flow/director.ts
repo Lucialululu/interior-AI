@@ -1,19 +1,18 @@
 import gsap from 'gsap'
-import { ambientTarget } from '../scene/atmosphere/ambient'
-import { arrange } from '../gallery/store'
+import { arrange, shownRoom, unroll, useGallery } from '../gallery/store'
 import { motion } from '../state/motion'
 import { scroll } from '../state/scroll'
 import { useRoute, type Route } from './route'
-import { ENDLESS, preview, stage } from './stage'
+import { ENDLESS, stage } from './stage'
 
 /** Moves the scene between screens. Every move starts from wherever things are, so it can be interrupted. */
 
 const wide = () => window.innerWidth > window.innerHeight * 1.05
 const pose = {
-  entry: () => ({ top: -1.1, pan: 0, distance: 1 }),
-  rooms: () => ({ top: ENDLESS, pan: wide() ? -2.6 : 0, distance: 1 }),
+  entry: () => ({ top: -1.1, pan: 0, distance: 1, coil: 1 }),
+  rooms: () => ({ top: ENDLESS, pan: wide() ? -2.4 : 0, distance: 1, coil: 1 }),
   upload: () => ({ top: ENDLESS, pan: wide() ? -2.6 : 0, distance: 1 }),
-  gallery: () => ({ top: ENDLESS, pan: 0, distance: 1 }),
+  gallery: () => ({ top: ENDLESS, pan: 0, distance: 1, coil: 0 }),
 }
 
 let intro: gsap.core.Timeline | null = null
@@ -64,19 +63,28 @@ function show(next: Route, was: Route | null) {
   const target = pose[next.screen]()
   const inSpiral = was?.screen === 'gallery' && stage.cards > 0.05
   gsap.killTweensOf(stage)
+  winding = null
   stage.pull = Math.min(stage.pull, 0.4)
-  preview.room = null
 
   if (still) {
     const change = () => {
-      if (next.screen === 'gallery') assemble(next.room, next.open, 0)
+      if (next.screen === 'gallery' || next.screen === 'rooms') assemble(next.room, next.open, 0)
       if (next.open) stage.openId = next.open
-      Object.assign(stage, target, { cards: next.screen === 'gallery' ? 1 : 0, open: next.open ? 1 : 0, photo: 1, pull: 0, tint: 0 })
+      Object.assign(stage, target, { cards: next.screen === 'gallery' || next.screen === 'rooms' ? 1 : 0, open: next.open ? 1 : 0, photo: 1, pull: 0, tint: 0 })
     }
     return was ? cut(change) : change()
   }
 
   gsap.to(stage, { ...target, pull: 0, tint: 0, duration: was ? 1.6 : 0, ease: 'power3.inOut' })
+
+  if (next.screen === 'rooms') {
+    gsap.to(stage, { open: 0, duration: 0.7, ease: 'power2.in' })
+    if (stage.cards > 0.05 && shownRoom() === null) {
+      arrange(null, null) // the spiral winds up into the coil
+      gsap.to(stage, { cards: 1, duration: 0.8 })
+    } else windRoom(null, stage.cards > 0.05 ? 0.3 : 0)
+    return
+  }
 
   if (next.screen !== 'gallery') {
     gsap.to(stage, { cards: 0, open: 0, duration: 0.7, ease: 'power2.in' })
@@ -84,7 +92,9 @@ function show(next: Route, was: Route | null) {
   }
 
   if (next.open) {
-    if (!inSpiral || was?.room !== next.room) assemble(next.room, next.open, 0)
+    const { items, front } = useGallery.getState()
+    // from the grid or a link, any picture may be opened, not just the front one
+    if (!inSpiral || was?.room !== next.room || items[front]?.id !== next.open) assemble(next.room, next.open, 0)
     stage.openId = next.open
     stage.photo = 1
     gsap.to(stage, { cards: 1, open: 1, duration: was ? 1.15 : 0, ease: 'power3.inOut' })
@@ -102,6 +112,11 @@ function show(next: Route, was: Route | null) {
       },
     })
     if (was.room !== next.room) assemble(next.room, null, 0)
+  } else if (was?.screen === 'rooms' && shownRoom() === next.room && !winding) {
+    // the coil opens out into the spiral around the picture in front
+    unroll()
+    gsap.to(stage, { cards: 1, open: 0, duration: 0.6 })
+    dive()
   } else if (inSpiral) {
     if (was!.room === next.room) return void gsap.to(stage, { cards: 1, open: 0, duration: 0.6 })
     gsap.to(stage, {
@@ -119,8 +134,35 @@ function show(next: Route, was: Route | null) {
     if (was) descend(6, 1.7)
     else arrange(next.room, null, 0)
     gsap.to(stage, { cards: 1, duration: 1.5, delay: was ? 0.45 : 0.1, ease: 'power2.out' })
-    if (was) gsap.fromTo(stage, { distance: stage.distance }, { keyframes: [{ distance: 0.72, duration: 0.8, ease: 'sine.inOut' }, { distance: 1, duration: 1.2, ease: 'sine.inOut' }], overwrite: 'auto' })
+    if (was) dive()
   }
+}
+
+/** The camera swoops toward the spine and settles back. */
+function dive() {
+  gsap.to(stage, { keyframes: [{ distance: 0.74, duration: 0.75, ease: 'sine.inOut' }, { distance: 1, duration: 1.15, ease: 'sine.inOut' }], overwrite: 'auto' })
+}
+
+let winding: gsap.core.Tween | null = null
+/** Room list: shows a category in the coil. */
+function windRoom(room: string | null, out: number) {
+  winding?.kill()
+  winding = gsap.to(stage, {
+    cards: 0,
+    duration: out,
+    ease: 'power1.in',
+    onComplete: () => {
+      winding = null
+      arrange(room, null, 0)
+      gsap.to(stage, { cards: 1, duration: 0.9, ease: 'power2.out' })
+    },
+  })
+}
+export function previewRoom(room: string | null) {
+  if (useRoute.getState().screen !== 'rooms') return
+  if (shownRoom() === room && !winding) return
+  if (motion.amount) windRoom(room, 0.22)
+  else arrange(room, null, 0)
 }
 
 /** The open picture has been deleted: let it fade before the list changes. */
@@ -131,7 +173,7 @@ export function attract(at: DOMRect | null, colour = '') {
   if (at) {
     stage.pullX = ((at.left + at.width / 2) / window.innerWidth) * 2 - 1
     stage.pullY = 1 - ((at.top + at.height / 2) / window.innerHeight) * 2
-    ambientTarget.set(colour)
+    stage.light = colour
   }
   gsap.to(stage, { pull: at ? motion.amount : 0, tint: at ? 0.75 : 0, duration: at ? 0.9 : 1.2, ease: 'power2.out', overwrite: 'auto' })
 }

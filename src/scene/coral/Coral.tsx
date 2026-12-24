@@ -7,6 +7,7 @@ import { SLOTS, rand, spineState } from '../spine/spineState'
 import { config, configMeta } from '../scene.config'
 import { spineSize } from '../../flow/stage'
 import { motion } from '../../state/motion'
+import { quality } from '../../state/quality'
 import { pointer } from '../../state/pointer'
 
 const TEMPLATES = 10
@@ -47,6 +48,7 @@ export function Coral() {
   const slotK = useRef(new Int32Array(SLOTS).fill(-99999))
   const mouse = useRef(new THREE.Vector3(999, 999, 999))
   const seen = useRef(-1)
+  const kept = useRef(1)
   const gl = useThree((s) => s.gl)
 
   useEffect(() => {
@@ -80,6 +82,13 @@ export function Coral() {
       u.uFogDensity.value = config.fog.density
     }
 
+    const keep = quality().particles
+    if (kept.current !== keep) {
+      kept.current = keep
+      // fewer, slightly larger discs keep the same mass
+      for (const g of templates) g.setDrawRange(0, Math.floor(g.getAttribute('position').count * keep))
+      u.uPointSize.value = config.coral.pointSize * keep ** -0.3
+    }
     u.uDrag.value = motion.flex * config.coral.drag * motion.amount
     u.uLift.value = motion.flex * config.coral.drag * 0.8 * motion.amount
 

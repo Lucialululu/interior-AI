@@ -5,14 +5,13 @@ import { fontsReady } from './cardText'
 import { PhotoCache } from './photoCache'
 import { config } from '../scene.config'
 import { useRoute } from '../../flow/route'
-import { preview, stage } from '../../flow/stage'
+import { stage } from '../../flow/stage'
 import type { GalleryItem, GallerySource } from '../../gallery/source'
 import { useGallery } from '../../gallery/store'
 import { useUploads } from '../../gallery/uploads'
 import { motion } from '../../state/motion'
 
 const COUNT = 6
-const PREVIEWS = 4
 /** x, y, z, turn: loosely either side of the spine */
 const PLACES = [
   [-1.45, 1.5, 3.0, 0.3],
@@ -28,8 +27,8 @@ const FLY = 0.9 // seconds into the spine
 type Slot = { item: GalleryItem | null; here: number; sorted: number; fly: number }
 
 /**
- * Loose cards beside the spine: a taste of a category on the room list, and
- * new pictures being read and then drawn into the spine on the upload screen.
+ * Loose cards beside the spine on the upload screen: new pictures being read,
+ * named, and then drawn into the spine.
  */
 export function Floaters({ source, kit }: { source: GallerySource; kit: CardKit }) {
   const gl = useThree((s) => s.gl)
@@ -39,9 +38,6 @@ export function Floaters({ source, kit }: { source: GallerySource; kit: CardKit 
       slots: Array.from({ length: COUNT }, (): Slot => ({ item: null, here: 0, sorted: 0, fly: 0 })),
       /** uploads already drawn into the spine */
       gone: new Set<string>(),
-      wanted: [] as GalleryItem[],
-      key: '',
-      from: null as GalleryItem[] | null,
       loading: [] as GalleryItem[],
       fonts: false,
     }),
@@ -58,16 +54,10 @@ export function Floaters({ source, kit }: { source: GallerySource; kit: CardKit 
   useFrame((state, delta) => {
     const dt = Math.min(delta, 0.05)
     const { screen } = useRoute.getState()
-    const { all, byId } = useGallery.getState()
+    const { byId } = useGallery.getState()
     const { slots, pool, gone } = parts
     const t = state.clock.elapsedTime
     const narrow = state.size.width / state.size.height < 1.05
-
-    if (screen === 'rooms' && (parts.key !== String(preview.room) || parts.from !== all)) {
-      parts.key = String(preview.room)
-      parts.from = all
-      parts.wanted = all.filter((i) => !preview.room || i.roomId === preview.room).slice(0, PREVIEWS)
-    }
 
     let changed = false
     for (let i = 0; i < COUNT; i++) {
@@ -75,8 +65,7 @@ export function Floaters({ source, kit }: { source: GallerySource; kit: CardKit 
       const card = pool.cards[i]
       // what this place should show now
       let want: GalleryItem | null = null
-      if (screen === 'rooms') want = parts.wanted[i] ?? null
-      else if (screen === 'upload') {
+      if (screen === 'upload') {
         if (slot.item && !gone.has(slot.item.id) && useUploads.getState().added.includes(slot.item.id)) want = byId.get(slot.item.id) ?? null
         else if (!slot.item)
           for (const id of useUploads.getState().added)

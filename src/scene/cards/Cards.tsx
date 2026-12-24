@@ -7,7 +7,6 @@ import { CardText, TEXT_ASPECT, createTextMaterial, fontsReady } from './cardTex
 import { Floaters } from './Floaters'
 import { PhotoCache } from './photoCache'
 import { SceneCopy } from './sceneCopy'
-import { ambientTarget } from '../atmosphere/ambient'
 import { config, configMeta } from '../scene.config'
 import { spinePathX } from '../spine/spineState'
 import type { GalleryItem, GallerySource } from '../../gallery/source'
@@ -19,8 +18,8 @@ import { NOTHING, pointer } from '../../state/pointer'
 import { scroll } from '../../state/scroll'
 
 /** Cards that exist at once; each is reused for whichever picture needs it. */
-const POOL = 12
-const AHEAD = 6
+const POOL = 16
+const AHEAD = 8
 
 const _ray = new THREE.Raycaster()
 const _ndc = new THREE.Vector2()
@@ -178,12 +177,14 @@ function Spiral({ source, kit }: { source: GallerySource; kit: CardKit }) {
       pointer.hover = NOTHING
       return
     }
-    const at = Math.min(offset + items.length - 1, Math.max(offset, Math.round(s)))
-    const front = at - offset
+    const coil = stage.coil
+    const round = screen === 'rooms'
+    const at = round ? Math.round(s) : Math.min(offset + items.length - 1, Math.max(offset, Math.round(s)))
+    const front = mod(at - offset, items.length)
     if (before !== front) useGallery.setState({ front })
-    if (screen !== 'gallery') parts.ambient = ''
-    else if (parts.ambient !== items[front].accent) ambientTarget.set((parts.ambient = items[front].accent))
-    photos.update(items, front, Math.abs(scroll.velocity) > 3)
+    if (screen !== 'gallery' && !round) parts.ambient = ''
+    else if (parts.ambient !== items[front].accent) stage.light = parts.ambient = items[front].accent
+    photos.update(items, front, Math.abs(scroll.velocity) > 3, round)
 
     // which card is under the pointer: ray against each card's face, nearest wins
     let hit = NOTHING
@@ -212,10 +213,14 @@ function Spiral({ source, kit }: { source: GallerySource; kit: CardKit }) {
 
     const angleStep = THREE.MathUtils.degToRad(config.spine.cardAngle)
     const narrow = state.size.width / state.size.height < 0.8
+    const k = config.coil
+    const radius = THREE.MathUtils.lerp(c.radius, k.radius, coil)
     const first = at - (POOL - AHEAD) + 1
     for (let i = first; i < first + POOL; i++) {
       const card = pool.cards[mod(i, POOL)]
-      const item = items[i - offset]
+      // the coil goes on for ever; its repeats fade as it opens into the spiral
+      const beyond = i < offset || i >= offset + items.length
+      const item = beyond && coil < 0.01 ? undefined : items[mod(i - offset, items.length)]
       card.group.visible = !!item
       if (!item) {
         card.index = NaN
@@ -237,7 +242,12 @@ function Spiral({ source, kit }: { source: GallerySource; kit: CardKit }) {
         u.uSeed.value = mod(i * 17.3, 61)
         if (parts.fonts) card.text.draw(item)
       }
-      const opened = item.id === stage.openId ? stage.open : 0
+      // the full spiral is taller than the screen; its far ends are never seen
+      if (coil < 0.01 && Math.abs(i - s) > 6.5) {
+        card.group.visible = false
+        continue
+      }
+      const opened = item.id === stage.openId && !beyond ? stage.open : 0
       shapeCard(card, item, opened)
 
       const map = photos.best(item.id)
@@ -249,18 +259,18 @@ function Spiral({ source, kit }: { source: GallerySource; kit: CardKit }) {
       const near = Math.exp(-(d * d) / 0.3)
       // cards join from the front outward; when leaving they scatter
       const there = THREE.MathUtils.smoothstep(stage.cards * 1.45 - Math.min(Math.abs(d), 4.5) * 0.1, 0, 1)
-      const away = (1 - there) * motion.amount
-      u.uFade.value = opened > 0 ? stage.photo : there * (1 - stage.open)
+      const away = (1 - there) * motion.amount * (1 - 0.6 * coil)
+      u.uFade.value = opened > 0 ? stage.photo : there * (1 - stage.open) * (beyond ? coil : 1) * (1 - coil * THREE.MathUtils.smoothstep(Math.abs(d), 6, 7.3))
       if (u.uFade.value < 0.01) {
         card.group.visible = false
         continue
       }
-      const y = -d * config.spine.cardStep
-      const angle = d * angleStep + trailingTurn(y, angleStep)
+      const y = -d * THREE.MathUtils.lerp(config.spine.cardStep, narrow ? k.narrowStep : k.step, coil)
+      const angle = d * THREE.MathUtils.lerp(angleStep, k.angle, coil) + trailingTurn(y, angleStep)
       card.group.position.set(
-        Math.sin(angle) * c.radius + spinePathX(y, state.clock.elapsedTime) * (1 - near),
-        y + c.lift + Math.sin(state.clock.elapsedTime * 0.5 + i * 1.9) * 0.03 * motion.amount,
-        Math.cos(angle) * c.radius,
+        Math.sin(angle) * radius + spinePathX(y, state.clock.elapsedTime) * (1 - near),
+        y + c.lift + (narrow ? k.narrowLift * coil : 0) + Math.sin(state.clock.elapsedTime * 0.5 + i * 1.9) * 0.03 * motion.amount,
+        Math.cos(angle) * radius,
       )
       // lean toward the pointer and come forward a little
       const on = hit === i && !pointer.touch && !pointer.down ? 1 : 0
@@ -279,20 +289,20 @@ function Spiral({ source, kit }: { source: GallerySource; kit: CardKit }) {
 
       // face outward, but look at the viewer while near the front
       card.group.rotation.set(card.ty * motion.amount + Math.sin(seed) * 0.9 * away, Math.cos(seed * 2.3) * 1.2 * away + angle * (1 - c.faceFront * near) + card.tx * motion.amount, -motion.flex * 0.05 * motion.amount)
-      card.group.scale.setScalar((narrow ? c.narrowScale : 1) * (1 - 0.25 * away))
+      card.group.scale.setScalar(THREE.MathUtils.lerp(narrow ? c.narrowScale : 1, narrow ? k.narrowScale : k.scale, coil) * (1 - 0.25 * away))
       if (opened > 0) present(card, state.camera as THREE.PerspectiveCamera, state.size.width, state.size.height, opened)
 
       const ad = Math.abs(d)
       const paint = THREE.MathUtils.smoothstep(ad, c.clearZone, c.paintBy)
-      u.uPaint.value = paint
-      u.uFar.value = THREE.MathUtils.clamp(0.5 - 0.5 * Math.cos(Math.min(Math.PI, ad * angleStep)), 0, 1)
+      u.uPaint.value = paint * (1 - coil * (1 - k.paint))
+      u.uFar.value = THREE.MathUtils.clamp(0.5 - 0.5 * Math.cos(Math.min(Math.PI, ad * THREE.MathUtils.lerp(angleStep, k.angle, coil))), 0, 1)
 
       const t = card.textMaterial.uniforms
       const apart = THREE.MathUtils.smoothstep(ad, 0.06, 0.95)
       t.uBreak.value = apart * motion.amount
       t.uSide.value = d >= 0 ? 1 : -1
       t.uTime.value = state.clock.elapsedTime
-      t.uFade.value = (parts.fonts ? 1 : 0) * (1 - THREE.MathUtils.smoothstep(ad, motion.amount ? 0.9 : 0.1, motion.amount ? 1.7 : 0.6)) * there * Math.max(0, 1 - stage.open * 4)
+      t.uFade.value = (parts.fonts ? 1 : 0) * (1 - THREE.MathUtils.smoothstep(ad, motion.amount ? 0.9 : 0.1, motion.amount ? 1.7 : 0.6)) * there * Math.max(0, 1 - stage.open * 4) * Math.max(0, 1 - coil * 3)
       card.label.visible = t.uFade.value > 0.01
     }
   })

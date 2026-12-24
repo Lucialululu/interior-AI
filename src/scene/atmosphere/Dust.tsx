@@ -4,6 +4,7 @@ import * as THREE from 'three'
 import { glslColor, lights } from '../palette'
 import { config } from '../scene.config'
 import { spineState } from '../spine/spineState'
+import { quality } from '../../state/quality'
 import { stage } from '../../flow/stage'
 import { glslNoise } from '../../shaders/noise'
 
@@ -97,6 +98,7 @@ export function Dust() {
   useEffect(() => () => { geometry.dispose(); material.dispose() }, [geometry, material])
 
   useFrame((state) => {
+    geometry.setDrawRange(0, Math.floor(config.coral.driftCount * quality().particles))
     material.uniforms.uTime.value = state.clock.elapsedTime
     material.uniforms.uShift.value = spineState.shift
     // spine rotation is about +Y; ring angle runs the other way
