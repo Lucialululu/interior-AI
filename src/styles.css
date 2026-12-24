@@ -1,0 +1,19 @@
+@font-face { font-family: 'JetBrains Mono'; font-weight: 100; font-display: swap; src: url('/fonts/JetBrainsMono-Thin.woff2') format('woff2'); }
+@font-face { font-family: 'JetBrains Mono'; font-weight: 300; font-display: swap; src: url('/fonts/JetBrainsMono-Light.woff2') format('woff2'); }
+@font-face { font-family: 'JetBrains Mono'; font-weight: 400; font-display: swap; src: url('/fonts/JetBrainsMono-Regular.woff2') format('woff2'); }
+
+:root {
+  --ink: #e9e6f2;
+  --ink-dim: rgba(233, 230, 242, 0.5);
+  --violet: #b7a6ff;
+  --void: #05050a;
+  --mono: 'JetBrains Mono', ui-monospace, monospace;
+}
+* { box-sizing: border-box; }
+html, body, #root { margin: 0; height: 100%; background: var(--void); overflow: hidden; }
+body { color: var(--ink); font-family: var(--mono); font-weight: 300; -webkit-font-smoothing: antialiased; }
+.stage { position: fixed !important; inset: 0; touch-action: none; }
+.hud { position: fixed; pointer-events: none; font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink-dim); }
+.hud--tl { top: 28px; left: 32px; }
+.hud--bl { bottom: 28px; left: 32px; }
+.hud strong { color: var(--ink); font-weight: 400; }
