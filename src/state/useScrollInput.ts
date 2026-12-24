@@ -71,10 +71,14 @@ export function useScrollInput() {
       // a click or tap on a card further along brings it to the front
       if (e.type === 'pointerup' && travel < 8 && e.timeStamp - downAt < 450) {
         const { items, offset } = useGallery.getState()
-        if (useRoute.getState().open) closePicture()
-        else if (mouse.hover === NOTHING) return
-        else if (mouse.hover !== Math.round(scroll.target)) goTo(mouse.hover)
-        else openPicture(items[mouse.hover - offset].id)
+        if (useRoute.getState().open) {
+          closePicture()
+          return
+        }
+        const at = mouse.pick()
+        if (at === NOTHING) return
+        if (at !== Math.round(scroll.target)) goTo(at)
+        else openPicture(items[at - offset].id)
         return
       }
       // throw: carry the release speed, unless the pointer had stopped first

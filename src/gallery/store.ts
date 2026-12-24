@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import { Locked, PlaceholderSource, ServerSource, type GalleryItem, type GallerySource, type Listing, type Room } from './source'
+import { Locked, ServerSource, type GalleryItem, type GallerySource, type Listing, type Room } from './source'
 import { useRoute } from '../flow/route'
 import { goTo, jumpTo, scroll, setBounds } from '../state/scroll'
 
@@ -21,7 +21,7 @@ type GalleryState = Omit<Listing, 'items'> & {
 }
 
 const demo = new URLSearchParams(location.search).has('demo')
-const source: GallerySource = demo ? new PlaceholderSource() : new ServerSource()
+const source: GallerySource = demo ? new (await import('./demo')).DemoSource() : new ServerSource()
 export const readOnly = demo
 
 export const useGallery = create<GalleryState>(() => ({

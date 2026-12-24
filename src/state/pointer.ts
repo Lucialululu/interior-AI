@@ -20,6 +20,8 @@ export const pointer = {
   onScene: false,
   /** position along the spine of the picture under the pointer; written by <Cards> */
   hover: NOTHING,
+  /** the same, worked out now: a quick tap can begin and end between two frames */
+  pick: (): number => NOTHING,
 }
 
 function place(e: PointerEvent) {

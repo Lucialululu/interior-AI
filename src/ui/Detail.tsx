@@ -155,14 +155,19 @@ function Facts({ item }: { item: GalleryItem }) {
                 {readOnly ? (
                   item.category
                 ) : (
-                  <select id="room" value={item.roomId ?? ''} disabled={busy} onChange={(e) => void change({ category: e.target.value })}>
-                    {!item.roomId && <option value="">{item.category}</option>}
-                    {rooms.map((r) => (
-                      <option key={r.id} value={r.id}>
-                        {r.name}
-                      </option>
-                    ))}
-                  </select>
+                  <span className="select">
+                    <select id="room" value={item.roomId ?? ''} disabled={busy} onChange={(e) => void change({ category: e.target.value })}>
+                      {!item.roomId && <option value="">{item.category}</option>}
+                      {rooms.map((r) => (
+                        <option key={r.id} value={r.id}>
+                          {r.name}
+                        </option>
+                      ))}
+                    </select>
+                    <svg viewBox="0 0 12 12" aria-hidden="true">
+                      <path d="M2 4l4 4 4-4" />
+                    </svg>
+                  </span>
                 )}
               </dd>
             </div>
@@ -202,10 +207,10 @@ function Facts({ item }: { item: GalleryItem }) {
             </div>
           ) : (
             <div className="row">
-              <button type="button" className="text" onClick={() => setMode('edit')}>
+              <button type="button" className="pill" onClick={() => setMode('edit')}>
                 Edit
               </button>
-              <button type="button" className="text" onClick={() => setMode('delete')}>
+              <button type="button" className="pill" onClick={() => setMode('delete')}>
                 Delete
               </button>
             </div>

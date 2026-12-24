@@ -3,10 +3,10 @@ import type { GalleryItem } from '../../gallery/source'
 
 const W = 1024
 const H = 224
-const FAMILY = '"JetBrains Mono", monospace'
+const FAMILY = '"Interior Mono", monospace'
 
 /** Resolves once the lettering font can be drawn to a canvas. */
-export const fontsReady = Promise.all([document.fonts.load(`100 80px ${FAMILY}`), document.fonts.load(`300 30px ${FAMILY}`)])
+export const fontsReady = document.fonts.load(`400 80px ${FAMILY}`)
 
 /** Title and category drawn to a small texture: red = letters, green = soft shadow behind them. */
 export class CardText {
@@ -28,8 +28,8 @@ export class CardText {
     g.fillRect(0, 0, W, H)
     g.globalCompositeOperation = 'lighter'
     const title = item.title.toUpperCase()
-    let size = 82
-    const setTitle = () => (g.font = `100 ${size}px ${FAMILY}`)
+    let size = 78
+    const setTitle = () => (g.font = `400 ${size}px ${FAMILY}`)
     setTitle()
     const room = W - 72
     const wide = g.measureText(title).width
@@ -42,7 +42,7 @@ export class CardText {
       g.shadowBlur = blur
       g.fillStyle = color
       for (let i = 0; i < (blur ? 2 : 1); i++) {
-        g.font = `300 27px ${FAMILY}`
+        g.font = `400 27px ${FAMILY}`
         g.letterSpacing = '5px'
         g.fillText(item.category.toUpperCase(), 36, 62)
         g.letterSpacing = '0px'

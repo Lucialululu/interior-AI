@@ -110,6 +110,34 @@ function present(card: PoolCard, camera: THREE.PerspectiveCamera, width: number,
   card.group.scale.setScalar(THREE.MathUtils.lerp(card.group.scale.x, fit, o))
 }
 
+/** Where on the card the last pick landed, -1..1. */
+const _hit = { x: 0, y: 0 }
+
+/** Which card is under the pointer: ray against each card's face, nearest wins. */
+function pick(cards: PoolCard[], camera: THREE.Camera) {
+  let hit = NOTHING
+  _hit.x = _hit.y = 0
+  if (!pointer.onScene || useRoute.getState().screen !== 'gallery' || stage.cards <= 0.9 || stage.open >= 0.1) return hit
+  _ray.setFromCamera(_ndc.set(pointer.nx, pointer.ny), camera)
+  let best = Infinity
+  for (const card of cards) {
+    if (!card.group.visible || card.material.uniforms.uFar.value > 0.6) continue
+    _inv.copy(card.group.matrixWorld).invert()
+    _o.copy(_ray.ray.origin).applyMatrix4(_inv)
+    _d.copy(_ray.ray.direction).transformDirection(_inv)
+    const t = -_o.z / _d.z
+    if (!(t > 0)) continue
+    const x = (_o.x + _d.x * t) / card.material.uniforms.uSize.value.x
+    const y = (_o.y + _d.y * t) / card.material.uniforms.uSize.value.y
+    if (Math.abs(x) > 0.5 || Math.abs(y) > 0.5 || t > best) continue
+    best = t
+    hit = card.index
+    _hit.x = x * 2
+    _hit.y = y * 2
+  }
+  return hit
+}
+
 /** The spiral: a helix of glass cards around the spine, driven by the scroll. */
 function Spiral({ source, kit }: { source: GallerySource; kit: CardKit }) {
   const gl = useThree((s) => s.gl)
@@ -125,6 +153,12 @@ function Spiral({ source, kit }: { source: GallerySource; kit: CardKit }) {
     return { shared, pool, marker, seen: -1, fonts: false, ambient: '' }
   }, [kit])
   const photos = useMemo(() => new PhotoCache(source, gl), [source, gl])
+  const camera = useThree((s) => s.camera)
+
+  useEffect(() => {
+    pointer.pick = () => pick(parts.pool.cards, camera)
+    return () => void (pointer.pick = () => NOTHING)
+  }, [parts, camera])
 
   useEffect(() => {
     void fontsReady.finally(() => {
@@ -186,29 +220,8 @@ function Spiral({ source, kit }: { source: GallerySource; kit: CardKit }) {
     else if (parts.ambient !== items[front].accent) stage.light = parts.ambient = items[front].accent
     photos.update(items, front, Math.abs(scroll.velocity) > 3, round)
 
-    // which card is under the pointer: ray against each card's face, nearest wins
-    let hit = NOTHING
-    let hx = 0
-    let hy = 0
-    if (pointer.present && pointer.onScene && screen === 'gallery' && stage.cards > 0.9 && stage.open < 0.1) {
-      _ray.setFromCamera(_ndc.set(pointer.nx, pointer.ny), state.camera)
-      let best = Infinity
-      for (const card of pool.cards) {
-        if (!card.group.visible || card.material.uniforms.uFar.value > 0.6) continue
-        _inv.copy(card.group.matrixWorld).invert()
-        _o.copy(_ray.ray.origin).applyMatrix4(_inv)
-        _d.copy(_ray.ray.direction).transformDirection(_inv)
-        const t = -_o.z / _d.z
-        if (!(t > 0)) continue
-        const x = (_o.x + _d.x * t) / card.material.uniforms.uSize.value.x
-        const y = (_o.y + _d.y * t) / card.material.uniforms.uSize.value.y
-        if (Math.abs(x) > 0.5 || Math.abs(y) > 0.5 || t > best) continue
-        best = t
-        hit = card.index
-        hx = x * 2
-        hy = y * 2
-      }
-    }
+    const hit = pointer.present ? pick(pool.cards, state.camera) : NOTHING
+    const { x: hx, y: hy } = _hit
     pointer.hover = hit
 
     const angleStep = THREE.MathUtils.degToRad(config.spine.cardAngle)
