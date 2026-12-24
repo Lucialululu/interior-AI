@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { glslColor, lights } from '../palette'
 import { config } from '../scene.config'
 import { glslNoise } from '../../shaders/noise'
 
@@ -116,7 +117,7 @@ export function createCoralMaterial() {
         float tone = aParams.y;
         vec3 col = mix(mix(uCoolDeep, uCoolLight, tone), mix(uWarmDeep, uWarmLight, tone), low);
         col = mix(col, uFleck, step(0.88 - 0.1 * low, seed2) * mix(0.25, 0.9, low));
-        col = mix(col, vec3(0.85, 0.8, 1.0), step(0.965, seed) * 0.6);
+        col = mix(col, ${glslColor(lights.slate)}, step(0.965, seed) * 0.6);
         col *= (0.07 + 1.1 * form * form) * facet * (0.55 + 0.7 * seed);
         col += (col + 0.08) * glint * 1.6 * form;
         col *= uBright;

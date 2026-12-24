@@ -1,11 +1,12 @@
 import { useFrame } from '@react-three/fiber'
 import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
-import { createBoneMaterial } from './boneMaterial'
+import { createBoneDepthMaterial, createBoneMaterial } from './boneMaterial'
 import { useVertebraGeometry } from './useVertebraGeometry'
-import { SLOTS, rand, spineState } from './spineState'
+import { SLOTS, rand, spinePathX, spineState } from './spineState'
+import { palette } from '../palette'
 import { config, configMeta } from '../scene.config'
-import { motion, scrollAgo } from '../../state/motion'
+import { motion, trailingTurn } from '../../state/motion'
 import { scroll } from '../../state/scroll'
 
 const _m = new THREE.Matrix4()
@@ -31,9 +32,8 @@ function pathAt(k: number, y: number, turn: number, t: number, out: THREE.Vector
   const sin = Math.sin(turn)
   const w = t * m.waveSpeed
   const wave = m.wave * a
-  const bow = motion.flex * m.bend * a * (y * y * 0.0625 - 0.25)
   return out.set(
-    sx * cos + sz * sin + wave * (Math.sin(y * 0.55 - w * 1.6) + 0.4 * Math.sin(y * 0.23 + w)) + bow,
+    sx * cos + sz * sin + spinePathX(y, t),
     y,
     -sx * sin + sz * cos + wave * 0.8 * Math.sin(y * 0.42 - w * 1.1 + 2.0),
   )
@@ -47,9 +47,12 @@ function pathAt(k: number, y: number, turn: number, t: number, out: THREE.Vector
 export function Spine() {
   const geom = useVertebraGeometry()
   const bone = useMemo(() => createBoneMaterial(true), [])
+  const depthMat = useMemo(() => createBoneDepthMaterial(), [])
+  const depth = useRef<THREE.InstancedMesh>(null)
   const mesh = useRef<THREE.InstancedMesh>(null)
   const discs = useRef<THREE.InstancedMesh>(null)
   const seen = useRef(-1)
+  const frames = useRef(0)
 
   const aVar = useMemo(() => new THREE.InstancedBufferAttribute(new Float32Array(SLOTS * 4), 4), [])
   useMemo(() => {
@@ -74,10 +77,13 @@ export function Spine() {
     () =>
       new THREE.MeshPhysicalMaterial({
         color: config.spine.discColor,
-        roughness: 0.75,
+        transparent: true,
+        opacity: config.spine.discOpacity,
+        depthWrite: false,
+        roughness: 0.25,
         metalness: 0.1,
         sheen: 0.25,
-        sheenColor: new THREE.Color('#7a3cff'),
+        sheenColor: new THREE.Color(palette.pink),
         sheenRoughness: 0.4,
       }),
     [],
@@ -86,10 +92,11 @@ export function Spine() {
   useEffect(
     () => () => {
       bone.material.dispose()
+      depthMat.dispose()
       discMat.dispose()
       discGeom.dispose()
     },
-    [bone, discMat, discGeom],
+    [bone, depthMat, discMat, discGeom],
   )
 
   useFrame((state) => {
@@ -99,10 +106,17 @@ export function Spine() {
       seen.current = configMeta.version
       bone.sync()
       discMat.color.set(c.discColor)
+      discMat.opacity = c.discOpacity
     }
     const im = mesh.current
     const dm = discs.current
-    if (!im || !dm) return
+    const pre = depth.current
+    if (!im || !dm || !pre) return
+    if (pre.instanceMatrix !== im.instanceMatrix) pre.instanceMatrix = im.instanceMatrix
+
+    const cam = state.camera as THREE.PerspectiveCamera
+    spineState.viewHalf = cam.position.z * Math.tan(THREE.MathUtils.degToRad(cam.fov / 2)) + Math.abs(cam.position.y)
+    let drawn = 0
 
     const mo = config.motion
     const t = state.clock.elapsedTime
@@ -121,8 +135,7 @@ export function Spine() {
       const slot = ((k % SLOTS) + SLOTS) % SLOTS
       const y = shift - k * step
       // the turn starts at the centre and travels outward, so the column wrings
-      const behind = (s - scrollAgo(Math.abs(y) * mo.lag)) * cardAngle * motion.amount
-      const turn = spineState.rotation + Math.tanh(behind / mo.maxTwist) * mo.maxTwist
+      const turn = spineState.rotation + trailingTurn(y, cardAngle)
 
       pathAt(k, y, turn, t, _p)
       // lean each vertebra along the curve so the column bends instead of shearing
@@ -140,15 +153,21 @@ export function Spine() {
       _s.set(sc, sc, sc)
       // shift geometry so the spine axis runs through pivotZ
       _m.compose(_p, _q, _s).multiply(_pivot.makeTranslation(0, 0, -c.pivotZ))
-      im.setMatrixAt(slot, _m)
+      const visible = Math.abs(y) < spineState.viewHalf + 1.6
+      if (visible) im.setMatrixAt(drawn, _m)
       spineState.matrices[slot].copy(_m)
       spineState.index[slot] = k
+      spineState.y[slot] = y
+      if (!visible) continue
 
       _m.multiply(_discOffset)
-      dm.setMatrixAt(slot, _m)
+      dm.setMatrixAt(drawn, _m)
 
-      aVar.setXYZW(slot, (rand(k, 5) - 0.5) * 2 * c.variation, (rand(k, 6) - 0.5) * 2 * c.variation, rand(k, 7), 0)
+      aVar.setXYZW(drawn, (rand(k, 5) - 0.5) * 2 * c.variation, (rand(k, 6) - 0.5) * 2 * c.variation, rand(k, 7), 0)
+      drawn++
     }
+    if (++frames.current === 12) bone.rebuild()
+    im.count = dm.count = pre.count = drawn
     im.instanceMatrix.needsUpdate = true
     dm.instanceMatrix.needsUpdate = true
     aVar.needsUpdate = true
@@ -156,6 +175,7 @@ export function Spine() {
 
   return (
     <>
+      <instancedMesh ref={depth} args={[geom, depthMat, SLOTS]} frustumCulled={false} renderOrder={-1} />
       <instancedMesh ref={mesh} args={[geom, bone.material, SLOTS]} frustumCulled={false} />
       <instancedMesh ref={discs} args={[discGeom, discMat, SLOTS]} frustumCulled={false} />
     </>

@@ -1,6 +1,7 @@
 import { useFrame } from '@react-three/fiber'
 import { useMemo } from 'react'
 import * as THREE from 'three'
+import { ambientTarget } from './ambient'
 import { config, configMeta } from '../scene.config'
 import { glslNoise } from '../../shaders/noise'
 
@@ -21,7 +22,8 @@ export function Background() {
         uA: { value: new THREE.Color(b.cornerA) },
         uB: { value: new THREE.Color(b.cornerB) },
         uC: { value: new THREE.Color(b.cornerC) },
-        uAmbient: { value: new THREE.Color(config.ambient.tint) },
+        uAmbient: { value: ambientTarget.clone() },
+        uFollow: { value: config.ambient.intensity },
         uStrength: { value: b.cornerStrength },
         uSize: { value: b.cornerSize },
         uDrift: { value: b.drift },
@@ -42,6 +44,12 @@ export function Background() {
         uniform vec3 uC;
         uniform vec3 uAmbient;
         uniform float uStrength;
+        uniform float uFollow;
+        // keep a corner's brightness, shift its hue toward the photo
+        vec3 follow(vec3 c) {
+          float lum = max(dot(uAmbient, vec3(0.3, 0.6, 0.1)), 0.02);
+          return mix(c, uAmbient * dot(c, vec3(0.3, 0.6, 0.1)) / lum, uFollow);
+        }
         uniform float uSize;
         uniform float uDrift;
         varying vec2 vUv;
@@ -56,8 +64,9 @@ export function Background() {
           vec2 w = vec2(vnoise3(vec3(p * 1.5, t)), vnoise3(vec3(p * 1.5 + 4.0, t))) * 0.08;
           p += w;
           vec3 col = uBase;
-          col += uA * pool(p, vec2(1.06 + 0.06 * sin(t * 3.0), 0.92), 0.95 * uSize) * uStrength;
-          col += uB * pool(p, vec2(-0.06, 0.02 + 0.06 * cos(t * 2.0)), 0.9 * uSize) * uStrength;
+          col += follow(uA) * pool(p, vec2(1.06 + 0.06 * sin(t * 3.0), 0.92), 0.95 * uSize) * uStrength;
+          // maroon replaces the slate rather than adding to it, or it turns mauve
+          col = mix(col, mix(uB, follow(uB), 0.4), min(1.0, pool(p, vec2(-0.06, 0.02 + 0.06 * cos(t * 2.0)), 0.9 * uSize) * uStrength));
           col += uC * pool(p, vec2(-0.08, 1.1), 0.6 * uSize) * uStrength * 0.8;
           col += uAmbient * pool(p, vec2(0.5, 0.45), 0.9) * 0.012;
           gl_FragColor = vec4(col, 1.0);
@@ -67,8 +76,9 @@ export function Background() {
   }, [])
 
   let seen = -1
-  useFrame((state) => {
+  useFrame((state, dt) => {
     const u = mat.uniforms
+    u.uAmbient.value.lerp(ambientTarget, 1 - Math.exp(-config.ambient.ease * dt))
     u.uTime.value = state.clock.elapsedTime
     u.uAspect.value = state.size.width / state.size.height
     if (seen !== configMeta.version) {
@@ -78,7 +88,7 @@ export function Background() {
       u.uA.value.set(b.cornerA)
       u.uB.value.set(b.cornerB)
       u.uC.value.set(b.cornerC)
-      u.uAmbient.value.set(config.ambient.tint)
+      u.uFollow.value = config.ambient.intensity
       u.uStrength.value = b.cornerStrength
       u.uSize.value = b.cornerSize
       u.uDrift.value = b.drift

@@ -1,6 +1,7 @@
 import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useMemo } from 'react'
 import * as THREE from 'three'
+import { glslColor, lights } from '../palette'
 import { config } from '../scene.config'
 import { spineState } from '../spine/spineState'
 import { glslNoise } from '../../shaders/noise'
@@ -34,7 +35,10 @@ export function Dust() {
     const m = new THREE.ShaderMaterial({
       transparent: true,
       depthWrite: false,
-      blending: THREE.AdditiveBlending,
+      // adds light but leaves alpha alone: alpha marks clean photo
+      blending: THREE.CustomBlending,
+      blendSrc: THREE.OneFactor,
+      blendDst: THREE.OneFactor,
       uniforms: { uTime: { value: 0 }, uShift: { value: 0 }, uTurn: { value: 0 }, uPxScale: { value: 1000 } },
       vertexShader: /* glsl */ `
         attribute float aSeed;
@@ -60,7 +64,9 @@ export function Dust() {
           float s = 0.016 + aSeed * aSeed * 0.034;
           gl_PointSize = max(1.0, s * uPxScale / -mv.z);
           float edge = 1.0 - smoothstep(${(SPAN / 2 - 2).toFixed(1)}, ${(SPAN / 2).toFixed(1)}, abs(p.y));
-          vA = gap * smoothstep(1.5, 4.0, -mv.z) * edge * (0.35 + 0.65 * fract(aSeed * 17.0)) * (0.6 + 0.4 * sin(uTime * (0.5 + aSeed) + aSeed * 40.0));
+          // none between the viewer and the front photo
+          float clear = smoothstep(2.2, 3.0, p.z) * (1.0 - smoothstep(1.6, 2.4, abs(p.x)));
+          vA = (1.0 - clear) * gap * smoothstep(1.5, 4.0, -mv.z) * edge * (0.35 + 0.65 * fract(aSeed * 17.0)) * (0.6 + 0.4 * sin(uTime * (0.5 + aSeed) + aSeed * 40.0));
           vSeed = aSeed;
         }
       `,
@@ -71,9 +77,9 @@ export function Dust() {
           vec2 q = gl_PointCoord * 2.0 - 1.0;
           float d = dot(q, q);
           if (d > 1.0) discard;
-          vec3 col = mix(vec3(0.55, 0.5, 1.0), vec3(1.0, 0.55, 0.85), step(0.6, vSeed));
-          col = mix(col, vec3(0.4, 0.95, 0.9), step(0.88, vSeed));
-          gl_FragColor = vec4(col * (1.0 - d) * (1.0 - d) * vA * 0.55, 1.0);
+          vec3 col = mix(${glslColor(lights.slate)}, ${glslColor(lights.pink)}, step(0.6, vSeed));
+          col = mix(col, ${glslColor(lights.teal)}, step(0.88, vSeed));
+          gl_FragColor = vec4(col * (1.0 - d) * (1.0 - d) * vA * 0.55, 0.0);
         }
       `,
     })

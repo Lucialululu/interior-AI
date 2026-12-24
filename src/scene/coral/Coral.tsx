@@ -108,8 +108,9 @@ export function Coral() {
         slotK.current[s] = k
         const has = rand(k, 11) < 1 / every
         pt.geometry = has ? templates[Math.floor(rand(k, 12) * TEMPLATES)] : empty
-        pt.visible = has
       }
+      pt.visible = pt.geometry !== empty && Math.abs(spineState.y[s]) < spineState.viewHalf + 3.2
+      if (!pt.visible) continue
       pt.matrix.copy(spineState.matrices[s])
       pt.matrixWorld.copy(pt.matrix)
     }

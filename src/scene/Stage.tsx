@@ -4,6 +4,7 @@ import * as THREE from 'three'
 import { Background } from './atmosphere/Background'
 import { Dust } from './atmosphere/Dust'
 import { Lighting } from './atmosphere/Lighting'
+import { Cards } from './cards/Cards'
 import { Coral } from './coral/Coral'
 import { Post } from './post/Post'
 import { Spine } from './spine/Spine'
@@ -76,6 +77,7 @@ export function Stage() {
             <Spine />
             <Coral />
             <Dust />
+            <Cards />
           </>
         )}
       </Suspense>

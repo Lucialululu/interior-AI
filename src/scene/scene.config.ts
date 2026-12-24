@@ -1,3 +1,5 @@
+import { lights, palette } from './palette'
+
 /**
  * Every visual constant lives here. The dev-only Leva panel mutates this
  * object in place (no React re-renders); frame loops read from it directly.
@@ -9,15 +11,15 @@ export const config = {
     lookAt: [0, 0, 0] as [number, number, number],
   },
   background: {
-    base: '#030308',
-    cornerA: '#3a7480', // top right, teal
-    cornerB: '#57398a', // bottom left, violet
-    cornerC: '#0e1f3c', // top left, deep blue
-    cornerStrength: 0.62,
+    base: '#22323e',
+    cornerA: palette.slate, // top right
+    cornerB: '#4b2f37', // bottom left: maroon, lifted so it reads as light
+    cornerC: palette.pine, // top left
+    cornerStrength: 1.25,
     cornerSize: 0.6,
     drift: 0.04,
   },
-  fog: { color: '#05060c', density: 0.035 },
+  fog: { color: '#1a2731', density: 0.035 },
   spine: {
     spacing: 1.42, // vertebra-local units between vertebrae (body height + disc)
     scale: 0.72,
@@ -28,38 +30,46 @@ export const config = {
     tilt: 0.045, // random tilt per vertebra
     sway: 0.16, // fixed anatomical S-curve
     variation: 0.14, // random process-length stretch
-    discColor: '#1a0f24',
-    color: '#07070c',
-    roughness: 0.34,
-    metalness: 0.72,
-    clearcoat: 0.5,
-    clearcoatRoughness: 0.22,
-    iridescence: 1.0,
+    discColor: lights.teal,
+    discOpacity: 0.16,
+    color: '#f3f7f7', // tint of light passing through the glass
+    transmission: 1.0, // 0 = solid bone, 1 = clear glass
+    ior: 1.38,
+    thickness: 0.9, // how strongly it bends what is behind it
+    dispersion: 0, // colour split in the refraction; pretty but about 10% of the frame on Retina
+    absorb: '#b9d2d2', // colour the glass takes on where it is deep
+    absorbDistance: 5.0,
+    surface: 0.2, // how much film and glitter sits on the glass
+    roughness: 0.1,
+    metalness: 0.0,
+    clearcoat: 1.0,
+    clearcoatRoughness: 0.05,
+    iridescence: 0.12,
     iridescenceIOR: 1.6,
-    filmMin: 520, // nm, thin-film thickness range -> teal / violet / magenta
+    filmMin: 520, // nm, thin-film thickness range
     filmMax: 780,
     filmNoise: 1.1,
-    envIntensity: 0.55,
-    rimColorA: '#2fc9d0',
-    rimColorB: '#d14bd8',
+    envIntensity: 0.9,
+    rimColorA: lights.teal,
+    rimColorB: palette.pink,
     rimPower: 4.5,
     rimStrength: 0.9,
     cavity: 0.85, // how much the baked cavity occlusion darkens
     bump: 0.05, // fine bone pitting (shader only)
-    patchCool: '#35b4ff', // soft light patches on upward faces
-    patchWarm: '#ff4fae', // and on downward faces
+    patchCool: '#4f9c9b', // soft light patches on upward faces
+    patchWarm: palette.pink, // and on downward faces
     patchStrength: 1.25,
     glitter: 1.0, // granular sparkle on the vertebral bodies
-    bodyTint: '#3a1d3e', // faint warm sheen on the vertebral body
+    bodyTint: palette.maroon, // faint warm sheen on the vertebral body
   },
   lights: {
-    key: '#8fa6ff',
+    key: lights.slate,
     keyIntensity: 0.9,
-    rimA: '#28d8c8',
+    rimA: lights.teal,
     rimAIntensity: 1.0,
-    rimB: '#e040c0',
+    rimB: palette.pink,
     rimBIntensity: 2.2,
-    fill: '#3b2b6a',
+    fill: palette.slate,
     fillIntensity: 0.4,
     envNeutral: 0.35, // 0 = coloured light strips, 1 = white strips (thin film does all the colour)
   },
@@ -68,26 +78,52 @@ export const config = {
     clusterEvery: 1.3, // a coral cluster on every Nth vertebra (on average)
     pointSize: 0.033,
     // colour follows height in the scene: cool above, warm below
-    coolDeep: '#3b2a9c',
-    coolLight: '#7f8cff',
-    warmDeep: '#8e1f86',
-    warmLight: '#ff5fb4',
-    fleck: '#ffc27a', // scattered gold discs
-    brightness: 1.25,
+    coolDeep: palette.pine,
+    coolLight: '#6db3b1',
+    warmDeep: '#6b2f3f',
+    warmLight: '#e8879f',
+    fleck: '#f6c3ce', // scattered pale pink discs
+    brightness: 1.6,
     sway: 0.16,
     swaySpeed: 0.32,
     drag: 0.55, // radians the free ends trail behind a fast turn,
     driftCount: 2600,
     mousePush: 0.55,
   },
+  cards: {
+    radius: 3.2,
+    area: 9.2, // square world units; every card has the same area whatever its shape
+    lift: 0.25, // raises the front card a little to leave room for its title
+    faceFront: 0.4, // how much a card turns to the viewer near the front
+    cornerRadius: 0.17,
+    thickness: 0.11,
+    bevel: 0.045,
+    clearZone: 0.1, // cards from the front within which the photo is untouched
+    paintBy: 0.85, // fully painted by this distance
+    dabSize: 0.34, // brush dab size, world units
+    warp: 0.3, // watery drift of the photo
+    seeThrough: 0.92, // how much of the spine shows through away from the front
+    refract: 0.09,
+    edgeGlow: 0.95,
+    dim: 0.9, // brightness of cards away from the front
+    duotone: 0.5, // how far painted cards shift into the palette
+    bend: 0.07, // bow at speed
+    textWidth: 3.1,
+    textLift: 0.32, // how far the title floats in front of the card
+    narrowScale: 1.25, // phones
+  },
   post: {
+    saturation: 0.95, // of the scene; never touches the front photo
+    msaa: 4, // at 1x pixel density (applies on reload)
+    msaaRetina: 2, // on high-density screens, where pixels are already fine
+    refractionScale: 0.5, // resolution of the buffer the glass looks through
     bloomIntensity: 0.55,
-    bloomThreshold: 0.72,
-    bloomSmoothing: 0.25,
+    bloomThreshold: 1.0,
+    bloomSmoothing: 0.1,
     bloomRadius: 0.72,
     vignetteOffset: 0.28,
     vignetteDarkness: 0.72,
-    grain: 0.07,
+    grain: 0.16,
     chromaticMax: 0.0035, // at full scroll speed
     exposure: 1.0,
   },
@@ -117,8 +153,9 @@ export const config = {
     roll: 0.03,
   },
   ambient: {
-    tint: '#6a4fb8', // later: eased towards the front photo's dominant colour
-    intensity: 0.25,
+    // corner light eases toward the front photo's own colour
+    intensity: 0.22, // 0 = fixed corner colours, 1 = entirely the photo's
+    ease: 1.1, // per second
   },
 }
 

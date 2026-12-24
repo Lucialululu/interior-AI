@@ -28,8 +28,22 @@ export function jumpTo(v: number) {
 
 let settled = true
 
+/** Sets the first and last card. */
+export function setBounds(min: number, max: number) {
+  scroll.min = min
+  scroll.max = max
+  scroll.target = clampTarget(scroll.target)
+  scroll.rest = clampTarget(scroll.rest)
+}
+
+/** How far past the first or last card a push can stretch before it springs back. */
+const STRETCH = 0.35
+
 export function nudge(delta: number) {
-  scroll.target = clampTarget(scroll.target + delta)
+  const next = scroll.target + delta
+  const inside = clampTarget(next)
+  const over = next - inside
+  scroll.target = over === 0 ? next : inside + Math.sign(over) * Math.min(STRETCH, Math.abs(over) * 0.6)
   settled = false
   // the long tail of trackpad inertia should not hold off settling
   if (Math.abs(delta) > 0.004) scroll.lastInput = performance.now() / 1000

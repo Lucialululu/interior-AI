@@ -30,3 +30,22 @@ float fbm3(vec3 p) {
   return s;
 }
 `
+
+/**
+ * Same value noise as glslNoise, but read from a small tiling 3D texture
+ * (see noiseTexture.ts): one fetch per octave instead of eight hashes. Use in
+ * shaders that cover a lot of pixels. Needs a uNoise uniform.
+ */
+export const glslNoiseTextured =
+  /* glsl */ `
+uniform highp sampler3D uNoise;
+` +
+  glslNoise.replace(
+    /float vnoise3\(vec3 p\) \{[\s\S]*?\n\}/,
+    `float vnoise3(vec3 p) {
+  vec3 i = floor(p);
+  vec3 f = p - i;
+  f = f * f * (3.0 - 2.0 * f);
+  return textureLod(uNoise, (i + f + 0.5) / 64.0, 0.0).r * 2.0 - 1.0;
+}`,
+  )

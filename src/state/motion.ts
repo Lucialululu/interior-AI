@@ -66,3 +66,10 @@ export function scrollAgo(seconds: number) {
   }
   return values[newer]
 }
+
+/** Extra turn, in radians, of whatever sits at world height y: the ends of the spine trail behind its centre. */
+export function trailingTurn(y: number, cardAngle: number) {
+  const m = config.motion
+  const behind = (scroll.current - scrollAgo(Math.abs(y) * m.lag)) * cardAngle * motion.amount
+  return Math.tanh(behind / m.maxTwist) * m.maxTwist
+}
