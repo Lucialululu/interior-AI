@@ -101,6 +101,10 @@ export function createCoralMaterial() {
         wp.xy += normalize(dm.xy + 1e-4) * fall * uMousePush * (0.3 + 0.7 * free) * (0.6 + 0.8 * seed);
 
         // carried along by the water the pointer stirs up
+        // squeezed behind the front photo (at z 3.2), so nothing ever covers it
+        float ahead = max(wp.z - 1.7, 0.0);
+        wp.z -= ahead - 0.9 * (1.0 - exp(-ahead / 0.9));
+
         vec4 clip = projectionMatrix * viewMatrix * wp;
         vec2 flow = texture2D(uFlow, clip.xy / clip.w * 0.5 + 0.5).xy;
         wp.xy += flow * uCarry * (0.25 + 0.75 * free) * (0.5 + seed);

@@ -4,6 +4,7 @@ import * as THREE from 'three'
 import { glslColor, lights } from '../palette'
 import { config } from '../scene.config'
 import { spineState } from '../spine/spineState'
+import { stage } from '../../flow/stage'
 import { glslNoise } from '../../shaders/noise'
 
 const _size = new THREE.Vector2()
@@ -39,13 +40,15 @@ export function Dust() {
       blending: THREE.CustomBlending,
       blendSrc: THREE.OneFactor,
       blendDst: THREE.OneFactor,
-      uniforms: { uTime: { value: 0 }, uShift: { value: 0 }, uTurn: { value: 0 }, uPxScale: { value: 1000 } },
+      uniforms: { uTime: { value: 0 }, uShift: { value: 0 }, uTurn: { value: 0 }, uPxScale: { value: 1000 }, uPull: { value: new THREE.Vector3() }, uLens: { value: new THREE.Vector2(1, 1) } },
       vertexShader: /* glsl */ `
         attribute float aSeed;
         uniform float uTime;
         uniform float uShift;
         uniform float uTurn;
         uniform float uPxScale;
+        uniform vec3 uPull; // screen point -1..1, strength
+        uniform vec2 uLens;
         varying float vA;
         varying float vSeed;
         ${glslNoise}
@@ -60,13 +63,18 @@ export function Dust() {
           // streams break up along their length
           float gap = smoothstep(-0.25, 0.45, vnoise3(vec3(cos(ang) * 2.2, sin(ang) * 2.2, r * 3.0)));
           vec4 mv = modelViewMatrix * vec4(p, 1.0);
+          // gather loosely round the pulled point, each grain on its own orbit
+          vec2 at = uPull.xy * uLens * -mv.z;
+          float orbit = uTime * (0.3 + aSeed) + aSeed * 60.0;
+          vec2 d = at + vec2(cos(orbit) * 2.0, sin(orbit) * 0.7) * (0.55 + 0.6 * fract(aSeed * 31.0)) * -mv.z / 9.0 - mv.xy;
+          mv.xy += d * uPull.z * exp(-dot(d, d) / 34.0) * (0.45 + 0.55 * fract(aSeed * 7.0));
           gl_Position = projectionMatrix * mv;
           float s = 0.016 + aSeed * aSeed * 0.034;
           gl_PointSize = max(1.0, s * uPxScale / -mv.z);
           float edge = 1.0 - smoothstep(${(SPAN / 2 - 2).toFixed(1)}, ${(SPAN / 2).toFixed(1)}, abs(p.y));
           // none between the viewer and the front photo
           float clear = smoothstep(2.2, 3.0, p.z) * (1.0 - smoothstep(2.0, 2.8, abs(p.x)));
-          vA = (1.0 - clear) * gap * smoothstep(1.5, 4.0, -mv.z) * edge * (0.35 + 0.65 * fract(aSeed * 17.0)) * (0.6 + 0.4 * sin(uTime * (0.5 + aSeed) + aSeed * 40.0));
+          vA = (1.0 + 1.5 * uPull.z * exp(-dot(d, d) / 9.0)) * (1.0 - clear) * gap * smoothstep(1.5, 4.0, -mv.z) * edge * (0.35 + 0.65 * fract(aSeed * 17.0)) * (0.6 + 0.4 * sin(uTime * (0.5 + aSeed) + aSeed * 40.0));
           vSeed = aSeed;
         }
       `,
@@ -93,6 +101,9 @@ export function Dust() {
     material.uniforms.uShift.value = spineState.shift
     // spine rotation is about +Y; ring angle runs the other way
     material.uniforms.uTurn.value = -spineState.rotation
+    material.uniforms.uPull.value.set(stage.pullX, stage.pullY, stage.pull)
+    const lens = state.camera.projectionMatrix.elements
+    material.uniforms.uLens.value.set(1 / lens[0], 1 / lens[5])
     gl.getDrawingBufferSize(_size)
     material.uniforms.uPxScale.value = _size.y * state.camera.projectionMatrix.elements[5] * 0.5
   })

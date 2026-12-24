@@ -21,7 +21,7 @@ export class CardText {
     this.texture.anisotropy = 4
   }
 
-  draw(item: GalleryItem) {
+  draw(item: Pick<GalleryItem, 'title' | 'category'>) {
     const g = this.canvas.getContext('2d')!
     g.globalCompositeOperation = 'source-over'
     g.fillStyle = '#000'

@@ -11,7 +11,7 @@ mkdirSync(out, { recursive: true })
 const browser = await chromium.launch({ headless: true, args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] })
 const page = await browser.newPage({ viewport: { width: 1440, height: 900 } })
 page.on('pageerror', (e) => console.log('[pageerror]', e.message))
-await page.goto('http://localhost:5173/?scroll=3', { waitUntil: 'networkidle' })
+await page.goto('http://localhost:5173/gallery?scroll=3', { waitUntil: 'networkidle' })
 await page.waitForTimeout(2500)
 await page.mouse.move(980, 330)
 

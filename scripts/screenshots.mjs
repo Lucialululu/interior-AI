@@ -11,7 +11,7 @@ import { mkdirSync } from 'node:fs'
 const W = Number(process.env.W ?? 1440)
 const H = Number(process.env.H ?? 900)
 const WAIT = Number(process.env.WAIT ?? 3500)
-const BASE = process.env.BASE ?? 'http://localhost:5173/'
+const BASE = process.env.BASE ?? 'http://localhost:5173/gallery'
 const OUT = process.env.OUT ?? 'screenshots'
 const DPR = Number(process.env.DPR ?? 1)
 mkdirSync(OUT, { recursive: true })

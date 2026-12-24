@@ -7,6 +7,7 @@ import { SLOTS, rand, spinePathX, spineState } from './spineState'
 import { palette } from '../palette'
 import { config, configMeta } from '../scene.config'
 import { motion, trailingTurn } from '../../state/motion'
+import { spineSize } from '../../flow/stage'
 import { scroll } from '../../state/scroll'
 
 const _m = new THREE.Matrix4()
@@ -149,11 +150,12 @@ export function Spine() {
         'YXZ',
       )
       _q.setFromEuler(_e).premultiply(_lean)
-      const sc = c.scale * (0.94 + rand(k, 4) * 0.12)
+      const size = spineSize(y)
+      const sc = size * c.scale * (0.94 + rand(k, 4) * 0.12)
       _s.set(sc, sc, sc)
       // shift geometry so the spine axis runs through pivotZ
       _m.compose(_p, _q, _s).multiply(_pivot.makeTranslation(0, 0, -c.pivotZ))
-      const visible = Math.abs(y) < spineState.viewHalf + 1.6
+      const visible = size > 0.02 && Math.abs(y) < spineState.viewHalf + 1.6
       if (visible) im.setMatrixAt(drawn, _m)
       spineState.matrices[slot].copy(_m)
       spineState.index[slot] = k

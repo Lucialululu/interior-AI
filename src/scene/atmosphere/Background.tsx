@@ -3,6 +3,7 @@ import { useMemo } from 'react'
 import * as THREE from 'three'
 import { ambientTarget } from './ambient'
 import { config, configMeta } from '../scene.config'
+import { stage } from '../../flow/stage'
 import { glslNoise } from '../../shaders/noise'
 
 /**
@@ -79,6 +80,7 @@ export function Background() {
   useFrame((state, dt) => {
     const u = mat.uniforms
     u.uAmbient.value.lerp(ambientTarget, 1 - Math.exp(-config.ambient.ease * dt))
+    u.uFollow.value = Math.min(1, config.ambient.intensity + stage.tint)
     u.uTime.value = state.clock.elapsedTime
     u.uAspect.value = state.size.width / state.size.height
     if (seen !== configMeta.version) {
@@ -88,7 +90,6 @@ export function Background() {
       u.uA.value.set(b.cornerA)
       u.uB.value.set(b.cornerB)
       u.uC.value.set(b.cornerC)
-      u.uFollow.value = config.ambient.intensity
       u.uStrength.value = b.cornerStrength
       u.uSize.value = b.cornerSize
       u.uDrift.value = b.drift

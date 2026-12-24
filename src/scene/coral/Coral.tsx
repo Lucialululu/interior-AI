@@ -5,6 +5,7 @@ import { createCoralMaterial } from './coralMaterial'
 import { growCoralTemplate } from './growCoral'
 import { SLOTS, rand, spineState } from '../spine/spineState'
 import { config, configMeta } from '../scene.config'
+import { spineSize } from '../../flow/stage'
 import { motion } from '../../state/motion'
 import { pointer } from '../../state/pointer'
 
@@ -104,7 +105,7 @@ export function Coral() {
         const has = rand(k, 11) < 1 / every
         pt.geometry = has ? templates[Math.floor(rand(k, 12) * TEMPLATES)] : empty
       }
-      pt.visible = pt.geometry !== empty && Math.abs(spineState.y[s]) < spineState.viewHalf + 3.2
+      pt.visible = pt.geometry !== empty && spineSize(spineState.y[s]) > 0.12 && Math.abs(spineState.y[s]) < spineState.viewHalf + 3.2
       if (!pt.visible) continue
       pt.matrix.copy(spineState.matrices[s])
       pt.matrixWorld.copy(pt.matrix)

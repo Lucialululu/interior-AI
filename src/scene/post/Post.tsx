@@ -4,6 +4,7 @@ import { useFrame } from '@react-three/fiber'
 import { useEffect, useMemo, useRef } from 'react'
 import { FinishEffect } from './FinishEffect'
 import { config, configMeta } from '../scene.config'
+import { stage } from '../../flow/stage'
 import { motion } from '../../state/motion'
 import { scroll } from '../../state/scroll'
 
@@ -20,6 +21,7 @@ export function Post() {
     const speed = Math.min(1, Math.abs(scroll.velocity) / config.scroll.velocityForEffects) * motion.amount
     const amt = c.chromaticMax * (0.12 + 0.88 * speed * speed)
     finish.uniforms.get('split')!.value.set(amt, amt * 0.6)
+    finish.uniforms.get('blur')!.value = stage.open
     if (seen.current === configMeta.version) return
     seen.current = configMeta.version
     finish.uniforms.get('exposure')!.value = c.exposure

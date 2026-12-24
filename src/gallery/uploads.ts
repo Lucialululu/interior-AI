@@ -13,9 +13,11 @@ type Uploads = {
   total: number
   done: number
   duplicates: number
+  /** ids of pictures added since the page was opened, in order */
+  added: string[]
 }
 
-export const useUploads = create<Uploads>(() => ({ list: [], total: 0, done: 0, duplicates: 0 }))
+export const useUploads = create<Uploads>(() => ({ list: [], total: 0, done: 0, duplicates: 0, added: [] }))
 let key = 0
 
 export function upload(files: Iterable<File>) {
@@ -58,11 +60,12 @@ async function send({ key: k, file }: Upload) {
   try {
     const body = new FormData()
     body.append('file', file)
-    const r = await api<{ duplicate: boolean }>('/images', { method: 'POST', body })
+    const r = await api<{ id: string; duplicate: boolean }>('/images', { method: 'POST', body })
     useUploads.setState((s) => ({
       list: s.list.filter((u) => u.key !== k),
       done: s.done + 1,
       duplicates: s.duplicates + (r.duplicate ? 1 : 0),
+      added: r.duplicate ? s.added : [...s.added, r.id],
     }))
     void refresh()
   } catch (e) {

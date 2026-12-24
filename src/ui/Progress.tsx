@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { openPicture, useRoute } from '../flow/route'
 import { useGallery } from '../gallery/store'
 import { scroll, stepCard } from '../state/scroll'
 
@@ -20,10 +21,12 @@ export function Progress() {
     return () => cancelAnimationFrame(id)
   }, [total])
 
+  const on = useRoute((s) => s.screen === 'gallery' && !s.open)
+
   if (!total) return null
   return (
     <>
-      <div className="progress" data-ui>
+      <div className={`screen progress${on ? ' is-on' : ''}`} inert={!on}>
         <span className="progress__count" aria-hidden="true">
           {String(front + 1).padStart(2, '0')}
           <i>{String(total).padStart(2, '0')}</i>
@@ -40,8 +43,12 @@ export function Progress() {
           </button>
         </span>
       </div>
+      {/* for keyboards and screen readers; with a mouse, click the picture */}
+      <button type="button" className="pill open-front" disabled={!on} onClick={() => item && openPicture(item.id)}>
+        Open picture
+      </button>
       <p className="sr-only" aria-live="polite">
-        {item ? `${front + 1} of ${total}: ${item.title}, ${item.category}` : ''}
+        {item && on ? `${front + 1} of ${total}: ${item.title}, ${item.category}` : ''}
       </p>
     </>
   )

@@ -1,5 +1,6 @@
 import { Effect } from 'postprocessing'
 import * as THREE from 'three'
+import { sceneUniform } from '../cards/sceneCopy'
 import { flowUniform } from '../fluid/Fluid'
 import { glslColor, lights } from '../palette'
 
@@ -17,6 +18,8 @@ uniform vec2 vignette;
 uniform float grain;
 uniform sampler2D flow;
 uniform float trail;
+uniform float blur;
+uniform sampler2D scene;
 
 vec3 film(vec3 c) {
   c *= exposure / 0.6;
@@ -40,6 +43,24 @@ void mainImage(const in vec4 inputColor, const in vec2 uv, out vec4 outputColor)
   vec2 fromCentre = uv - 0.5;
   vec2 off = split * smoothstep(0.1, 0.7, length(fromCentre)) * (1.0 - clean);
   vec3 col = vec3(texture2D(inputBuffer, uv + off).r, base.g, texture2D(inputBuffer, uv - off).b) + bloom;
+
+  // everything behind an open picture melts into soft colour; the photo itself
+  // (alpha 0) is left out at the end, and is not in the copy, so never bleeds
+  if (blur > 0.001) {
+    // the cards' shared copy of the scene already has a blur chain
+    float lod = 4.6 * blur;
+    vec2 px = exp2(lod) * 4.5 * blur / vec2(textureSize(scene, 0));
+    vec3 sum = vec3(0.0);
+    float total = 0.0;
+    for (int i = 0; i < 28; i++) {
+      float a = float(i) * 2.39996;
+      float r = sqrt((float(i) + 0.5) / 28.0);
+      float w = exp(-2.2 * r * r);
+      sum += textureLod(scene, uv + vec2(cos(a), sin(a)) * r * px, lod).rgb * w;
+      total += w;
+    }
+    col = mix(col, sum / total * mix(1.0, 0.5, blur), smoothstep(0.0, 0.3, blur));
+  }
 
   // faint light left in the water, teal one way and pink the other
   vec4 water = texture2D(flow, uv);
@@ -66,6 +87,8 @@ export class FinishEffect extends Effect {
         ['vignette', new THREE.Uniform(new THREE.Vector2(0.28, 0.72))],
         ['flow', flowUniform as THREE.Uniform],
         ['trail', new THREE.Uniform(0.1)],
+        ['scene', sceneUniform as THREE.Uniform],
+        ['blur', new THREE.Uniform(0)],
         ['grain', new THREE.Uniform(0.1)],
       ]),
     })

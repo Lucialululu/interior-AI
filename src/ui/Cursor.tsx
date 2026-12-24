@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { useGallery } from '../gallery/store'
+import { useRoute } from '../flow/route'
 import { config } from '../scene/scene.config'
 import { motion } from '../state/motion'
 import { NOTHING, pointer } from '../state/pointer'
@@ -78,8 +79,10 @@ export function Cursor() {
       let next = ''
       if (!snapped && pointer.onScene) {
         if (dragging) next = ''
-        else if (pointer.hover !== NOTHING && pointer.hover !== front) next = 'View'
-        else if (pointer.hover === front && !hasDragged) next = 'Drag' // a hint, until used
+        else if (useRoute.getState().open) next = 'Close'
+        else if (pointer.hover === front) next = 'Open'
+        else if (pointer.hover !== NOTHING) next = 'View'
+        else if (!hasDragged && useRoute.getState().screen === 'gallery') next = 'Drag' // a hint, until used
       }
       if (next !== text) {
         text = next

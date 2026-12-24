@@ -53,6 +53,10 @@ export function createCardMaterial(shared: SharedCardUniforms) {
       uSeed: { value: 0 },
       /** 0..1, eased while the pointer is over the card */
       uHover: { value: 0 },
+      /** opacity; 0 shows the scene behind */
+      uFade: { value: 1 },
+      /** 0..1, a line of light reading the picture while it is being sorted */
+      uScan: { value: 0 },
     },
     vertexShader: /* glsl */ `
       attribute vec2 aSide;
@@ -97,6 +101,8 @@ export function createCardMaterial(shared: SharedCardUniforms) {
       uniform float uFar;
       uniform float uShow;
       uniform float uSeed;
+      uniform float uFade;
+      uniform float uScan;
       uniform float uTime;
       uniform float uDab;
       uniform float uWarp;
@@ -190,6 +196,15 @@ export function createCardMaterial(shared: SharedCardUniforms) {
           face = mix(uTint * 0.06 + back * 0.8, face, uShow);
         }
 
+        if (uScan > 0.0) {
+          float sweep = fract(uTime * 0.42 + uSeed) * 1.5 - 0.25;
+          float d = vUv.y - 1.0 + sweep;
+          float wake = smoothstep(0.32, 0.0, d) * step(0.0, d);
+          float grid = 0.6 + 0.4 * step(0.5, fract(vUv.x * 60.0)) * step(0.5, fract(vUv.y * 80.0));
+          face = mix(face, face * 0.55 + ${glslColor(lights.teal, 0.25)}, uScan * (1.0 - wake) * 0.6);
+          face += (${glslColor(lights.pink, 1.6)} * exp(-abs(d) * 90.0) + ${glslColor(lights.teal, 0.35)} * wake * grid) * uScan;
+        }
+
         // light caught just inside the border
         vec2 fromEdge = abs((vUv - 0.5) * uSize) - uSize * 0.5 + 0.17;
         float inset = -(length(max(fromEdge, 0.0)) + min(max(fromEdge.x, fromEdge.y), 0.0) - 0.17);
@@ -214,7 +229,9 @@ export function createCardMaterial(shared: SharedCardUniforms) {
         // alpha marks clean photo (0) for the finishing pass, which then
         // leaves its colour alone; everything else in the scene writes 1
         float clean = (1.0 - smoothstep(0.0, 0.35, k)) * (1.0 - edge);
-        gl_FragColor = vec4(col, 1.0 - clean);
+        clean *= 1.0 - uScan;
+        if (uFade < 0.999) col = mix(behind(screen, 0.0), col, uFade);
+        gl_FragColor = vec4(col, 1.0 - clean * uFade);
       }
     `,
   })

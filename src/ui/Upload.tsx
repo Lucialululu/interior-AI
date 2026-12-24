@@ -1,16 +1,21 @@
 import { useEffect, useRef, useState } from 'react'
+import { go, useRoute } from '../flow/route'
 import { api } from '../gallery/source'
 import { refresh, useGallery } from '../gallery/store'
 import { ACCEPT, dismissUpload, retryUpload, upload, useUploads } from '../gallery/uploads'
+import { Link } from './Link'
 
 const pictures = (n: number) => `${n} picture${n === 1 ? '' : 's'}`
+const fine = window.matchMedia('(pointer: fine)').matches
 const hasFiles = (e: DragEvent) => !!e.dataTransfer?.types.includes('Files')
 
-/** Upload button, drop anywhere, and a small account of what is going on. */
+/** The upload screen, drop anywhere on any screen, and a small account of what is going on. */
 export function Upload() {
   const input = useRef<HTMLInputElement>(null)
   const [over, setOver] = useState(false)
-  const empty = useGallery((s) => s.phase === 'ready' && s.items.length === 0)
+  const on = useRoute((s) => s.screen === 'upload')
+  const { list, added } = useUploads()
+  const unsorted = useGallery((s) => s.unsorted)
 
   useEffect(() => {
     let depth = 0 // dragenter and dragleave also fire for children
@@ -32,6 +37,7 @@ export function Upload() {
       depth = 0
       setOver(false)
       upload(e.dataTransfer!.files)
+      if (useRoute.getState().screen === 'entry') go({ screen: 'upload' })
     }
     window.addEventListener('dragenter', enter)
     window.addEventListener('dragleave', leave)
@@ -46,6 +52,7 @@ export function Upload() {
   }, [])
 
   const pick = () => input.current?.click()
+  const working = list.some((u) => u.state !== 'failed') || unsorted > 0
   return (
     <>
       <input
@@ -59,17 +66,20 @@ export function Upload() {
           e.target.value = '' // so the same file can be picked again
         }}
       />
-      <button type="button" className="pill pill--top" data-magnetic onClick={pick}>
-        Upload
-      </button>
-      {empty && (
-        <div className="centre">
-          <p>No pictures yet. Add a few and they sort themselves.</p>
+      <section className={`screen upload${on ? ' is-on' : ''}`} inert={!on} aria-label="Upload">
+        <h1>{added.length === 0 ? 'Add pictures' : working ? 'Reading your pictures' : `${pictures(added.length)} added`}</h1>
+        <p>{fine ? 'Drop them anywhere, or choose files.' : 'Choose from your photo library.'} JPEG, PNG, WebP or HEIC.</p>
+        <div className="row">
           <button type="button" className="pill" onClick={pick}>
-            Choose pictures
+            {added.length ? 'Choose more' : 'Choose pictures'}
           </button>
+          {added.length > 0 && (
+            <Link className="text" to={{ screen: 'gallery' }}>
+              See them in the gallery
+            </Link>
+          )}
         </div>
-      )}
+      </section>
       <Activity />
       <div className={`drop${over ? ' is-over' : ''}`} aria-hidden="true">
         <span>Drop to add</span>

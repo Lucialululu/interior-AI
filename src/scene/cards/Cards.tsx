@@ -4,12 +4,15 @@ import * as THREE from 'three'
 import { createCardGeometry } from './cardGeometry'
 import { createCardMaterial, createSharedCardUniforms } from './cardMaterial'
 import { CardText, TEXT_ASPECT, createTextMaterial, fontsReady } from './cardText'
+import { Floaters } from './Floaters'
 import { PhotoCache } from './photoCache'
 import { SceneCopy } from './sceneCopy'
 import { ambientTarget } from '../atmosphere/ambient'
 import { config, configMeta } from '../scene.config'
 import { spinePathX } from '../spine/spineState'
 import type { GalleryItem, GallerySource } from '../../gallery/source'
+import { useRoute } from '../../flow/route'
+import { stage } from '../../flow/stage'
 import { useGallery } from '../../gallery/store'
 import { motion, trailingTurn } from '../../state/motion'
 import { NOTHING, pointer } from '../../state/pointer'
@@ -28,16 +31,29 @@ const _inv = new THREE.Matrix4()
 const mod = (a: number, n: number) => ((a % n) + n) % n
 
 export function Cards() {
-  const items = useGallery((s) => s.items)
+  const items = useGallery((s) => s.all)
   const source = useGallery((s) => s.source)
-  return source && items.length ? <Spiral source={source} /> : null
+  const kit = useMemo(() => {
+    const copy = new SceneCopy()
+    return { copy, shared: createSharedCardUniforms(copy.uniform) }
+  }, [])
+  useEffect(() => () => kit.copy.dispose(), [kit])
+  return source && items.length ? (
+    <>
+      <Spiral source={source} kit={kit} />
+      <Floaters source={source} kit={kit} />
+    </>
+  ) : null
 }
 
-function createPool(shared: ReturnType<typeof createSharedCardUniforms>) {
+/** What every card on screen shares. */
+export type CardKit = { copy: SceneCopy; shared: ReturnType<typeof createSharedCardUniforms> }
+
+export function createPool(shared: CardKit['shared'], size: number) {
   const geometry = createCardGeometry()
   const plane = new THREE.PlaneGeometry(1, 1)
   const root = new THREE.Group()
-  const cards = Array.from({ length: POOL }, () => {
+  const cards = Array.from({ length: size }, () => {
     const group = new THREE.Group()
     const material = createCardMaterial(shared)
     const mesh = new THREE.Mesh(geometry, material)
@@ -53,24 +69,62 @@ function createPool(shared: ReturnType<typeof createSharedCardUniforms>) {
     root.add(group)
     return { group, mesh, material, text, textMaterial, label, index: NaN, item: null as GalleryItem | null, tx: 0, ty: 0, hover: 0 }
   })
-  return { root, cards, geometry, plane }
+  const dispose = () => {
+    geometry.dispose()
+    plane.dispose()
+    cards.forEach((c) => {
+      c.material.dispose()
+      c.textMaterial.dispose()
+      c.text.texture.dispose()
+    })
+  }
+  return { root, cards, dispose }
+}
+type PoolCard = ReturnType<typeof createPool>['cards'][number]
+
+/** Gives a card the picture's shape: equal area, within 3:4 .. 16:10 unless `whole` is above 0. */
+export function shapeCard(card: PoolCard, item: GalleryItem, whole = 0) {
+  const aspect = item.width / item.height
+  const limited = Math.min(1.6, Math.max(0.75, aspect))
+  const h = Math.sqrt(config.cards.area / limited)
+  const shape = limited + (aspect - limited) * whole
+  const u = card.material.uniforms
+  u.uSize.value.set(h * shape, h)
+  u.uCrop.value.set(aspect > shape ? shape / aspect : 1, aspect < shape ? aspect / shape : 1)
+  const w = config.cards.textWidth
+  card.label.scale.set(w, w / TEXT_ASPECT, 1)
+  card.label.position.set((-h * limited) / 2 + w / 2 - 0.12, -h / 2 - 0.33, config.cards.textLift)
+}
+
+/** Settles the open picture into its place on the page, exactly facing the camera. */
+function present(card: PoolCard, camera: THREE.PerspectiveCamera, width: number, height: number, o: number) {
+  const { rect } = stage
+  const size = card.material.uniforms.uSize.value as THREE.Vector2
+  const depth = 1.6 // nearer than any drifting dust
+  const perPixel = (2 * depth * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))) / height
+  const fit = Math.min(rect.w / size.x, rect.h / size.y) * perPixel
+  _o.set((rect.x + rect.w / 2 - width / 2) * perPixel, (height / 2 - rect.y - rect.h / 2) * perPixel, -depth)
+  _o.applyQuaternion(camera.quaternion).add(camera.position)
+  card.group.position.lerp(_o, o)
+  card.group.quaternion.slerp(camera.quaternion, o)
+  // size on screen grows steadily, although the card also comes closer
+  card.group.scale.setScalar(THREE.MathUtils.lerp(card.group.scale.x, fit, o))
 }
 
 /** The spiral: a helix of glass cards around the spine, driven by the scroll. */
-function Spiral({ source }: { source: GallerySource }) {
+function Spiral({ source, kit }: { source: GallerySource; kit: CardKit }) {
   const gl = useThree((s) => s.gl)
   const parts = useMemo(() => {
-    const copy = new SceneCopy()
-    const shared = createSharedCardUniforms(copy.uniform)
-    const pool = createPool(shared)
+    const { copy, shared } = kit
+    const pool = createPool(shared, POOL)
     // an empty object drawn after the spine and before the cards: takes the scene copy
     const marker = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ transparent: true, colorWrite: false, depthWrite: false }))
     marker.geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(9), 3))
     marker.frustumCulled = false
     marker.renderOrder = 4
     marker.onBeforeRender = (renderer) => copy.capture(renderer)
-    return { copy, shared, pool, marker, seen: -1, fonts: false, ambient: '' }
-  }, [])
+    return { shared, pool, marker, seen: -1, fonts: false, ambient: '' }
+  }, [kit])
   const photos = useMemo(() => new PhotoCache(source, gl), [source, gl])
 
   useEffect(() => {
@@ -85,16 +139,9 @@ function Spiral({ source }: { source: GallerySource }) {
   }, [photos])
   useEffect(
     () => () => {
-      parts.copy.dispose()
       parts.marker.geometry.dispose()
       parts.marker.material.dispose()
-      parts.pool.geometry.dispose()
-      parts.pool.plane.dispose()
-      parts.pool.cards.forEach((c) => {
-        c.material.dispose()
-        c.textMaterial.dispose()
-        c.text.texture.dispose()
-      })
+      parts.pool.dispose()
     },
     [parts],
   )
@@ -114,10 +161,10 @@ function Spiral({ source }: { source: GallerySource }) {
       shared.uEdge.value = c.edgeGlow
       shared.uDim.value = c.dim
       shared.uDuotone.value = c.duotone
-      shared.uRipple.value.set(config.fluid.rippleFront, config.fluid.ripple)
       shared.uFogColor.value.set(config.fog.color)
       pool.cards.forEach((card) => (card.index = NaN))
     }
+    shared.uRipple.value.set(config.fluid.rippleFront * (1 - stage.open), config.fluid.ripple)
     gl.getDrawingBufferSize(shared.uResolution.value)
     shared.uTime.value = state.clock.elapsedTime
     shared.uBend.value = Math.abs(motion.flex) * c.bend * motion.amount
@@ -125,18 +172,24 @@ function Spiral({ source }: { source: GallerySource }) {
     const s = scroll.current
     // `at` counts along the spine; items[at - offset] is the picture there
     const { items, offset, front: before } = useGallery.getState()
-    if (!items.length) return
+    const { screen } = useRoute.getState()
+    if (!items.length) {
+      for (const card of pool.cards) card.group.visible = false
+      pointer.hover = NOTHING
+      return
+    }
     const at = Math.min(offset + items.length - 1, Math.max(offset, Math.round(s)))
     const front = at - offset
     if (before !== front) useGallery.setState({ front })
-    if (parts.ambient !== items[front].accent) ambientTarget.set((parts.ambient = items[front].accent))
+    if (screen !== 'gallery') parts.ambient = ''
+    else if (parts.ambient !== items[front].accent) ambientTarget.set((parts.ambient = items[front].accent))
     photos.update(items, front, Math.abs(scroll.velocity) > 3)
 
     // which card is under the pointer: ray against each card's face, nearest wins
     let hit = NOTHING
     let hx = 0
     let hy = 0
-    if (pointer.present && pointer.onScene) {
+    if (pointer.present && pointer.onScene && screen === 'gallery' && stage.cards > 0.9 && stage.open < 0.1) {
       _ray.setFromCamera(_ndc.set(pointer.nx, pointer.ny), state.camera)
       let best = Infinity
       for (const card of pool.cards) {
@@ -177,22 +230,15 @@ function Spiral({ source }: { source: GallerySource }) {
       if (card.index !== i || card.item !== item) {
         card.index = i
         card.item = item
-        // keep the photo's shape within 3:4 .. 16:10, equal area, crop only beyond that
-        const aspect = item.width / item.height
-        const shape = Math.min(1.6, Math.max(0.75, aspect))
-        const h = Math.sqrt(c.area / shape)
-        u.uSize.value.set(h * shape, h)
-        u.uCrop.value.set(aspect > shape ? shape / aspect : 1, aspect < shape ? aspect / shape : 1)
         u.uTint.value.set(item.accent)
         u.uShow.value = 0
         u.uMap.value = null
         card.hover = card.tx = card.ty = 0
         u.uSeed.value = mod(i * 17.3, 61)
         if (parts.fonts) card.text.draw(item)
-        const w = c.textWidth
-        card.label.scale.set(w, w / TEXT_ASPECT, 1)
-        card.label.position.set(-u.uSize.value.x / 2 + w / 2 - 0.12, -h / 2 - 0.33, c.textLift)
       }
+      const opened = item.id === stage.openId ? stage.open : 0
+      shapeCard(card, item, opened)
 
       const map = photos.best(item.id)
       u.uMap.value = map
@@ -201,6 +247,14 @@ function Spiral({ source }: { source: GallerySource }) {
       // place on the helix, trailing with the part of the spine at the same height
       const d = i - s
       const near = Math.exp(-(d * d) / 0.3)
+      // cards join from the front outward; when leaving they scatter
+      const there = THREE.MathUtils.smoothstep(stage.cards * 1.45 - Math.min(Math.abs(d), 4.5) * 0.1, 0, 1)
+      const away = (1 - there) * motion.amount
+      u.uFade.value = opened > 0 ? stage.photo : there * (1 - stage.open)
+      if (u.uFade.value < 0.01) {
+        card.group.visible = false
+        continue
+      }
       const y = -d * config.spine.cardStep
       const angle = d * angleStep + trailingTurn(y, angleStep)
       card.group.position.set(
@@ -215,13 +269,18 @@ function Spiral({ source }: { source: GallerySource }) {
       card.tx += (on * hx * c.tilt - card.tx) * ease
       card.ty += (on * -hy * c.tilt - card.ty) * ease
       u.uHover.value = card.hover
+      const seed = u.uSeed.value as number
+      card.group.position.x += Math.sin(seed * 3.1) * 3.4 * away
+      card.group.position.y += (Math.cos(seed * 5.3) * 2.2 - 0.8) * away
+      card.group.position.z += (Math.sin(seed * 7.7) * 1.5 + 0.8) * away
       const lift = card.hover * c.hoverLift * motion.amount
       card.group.position.x += Math.sin(angle) * lift
       card.group.position.z += Math.cos(angle) * lift
 
       // face outward, but look at the viewer while near the front
-      card.group.rotation.set(card.ty * motion.amount, angle * (1 - c.faceFront * near) + card.tx * motion.amount, -motion.flex * 0.05 * motion.amount)
-      card.group.scale.setScalar(narrow ? c.narrowScale : 1)
+      card.group.rotation.set(card.ty * motion.amount + Math.sin(seed) * 0.9 * away, Math.cos(seed * 2.3) * 1.2 * away + angle * (1 - c.faceFront * near) + card.tx * motion.amount, -motion.flex * 0.05 * motion.amount)
+      card.group.scale.setScalar((narrow ? c.narrowScale : 1) * (1 - 0.25 * away))
+      if (opened > 0) present(card, state.camera as THREE.PerspectiveCamera, state.size.width, state.size.height, opened)
 
       const ad = Math.abs(d)
       const paint = THREE.MathUtils.smoothstep(ad, c.clearZone, c.paintBy)
@@ -233,7 +292,7 @@ function Spiral({ source }: { source: GallerySource }) {
       t.uBreak.value = apart * motion.amount
       t.uSide.value = d >= 0 ? 1 : -1
       t.uTime.value = state.clock.elapsedTime
-      t.uFade.value = (parts.fonts ? 1 : 0) * (1 - THREE.MathUtils.smoothstep(ad, motion.amount ? 0.9 : 0.1, motion.amount ? 1.7 : 0.6))
+      t.uFade.value = (parts.fonts ? 1 : 0) * (1 - THREE.MathUtils.smoothstep(ad, motion.amount ? 0.9 : 0.1, motion.amount ? 1.7 : 0.6)) * there * Math.max(0, 1 - stage.open * 4)
       card.label.visible = t.uFade.value > 0.01
     }
   })

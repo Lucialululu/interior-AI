@@ -1,8 +1,19 @@
+export type Tags = { style: string[]; materials: string[]; objects: string[] }
+export type Room = { id: string; name: string; count: number }
+
 /** One picture in the gallery. */
 export type GalleryItem = {
   id: string
   title: string
+  /** category name, or what is happening while it has none */
   category: string
+  /** category id; null until sorted */
+  roomId: string | null
+  sorted: boolean
+  tags: Tags
+  colours: string[]
+  /** ISO date */
+  added: string
   width: number
   height: number
   /** a representative colour, used for glass tint and ambient light */
@@ -15,6 +26,7 @@ export const PHOTO_SIZES = [320, 1024, 2048] as const
 /** What the server says about the gallery right now. */
 export type Listing = {
   items: GalleryItem[]
+  rooms: Room[]
   /** pictures not sorted yet */
   unsorted: number
   failed: { id: string; name: string; reason: string }[]
@@ -44,6 +56,9 @@ type ServerImage = {
   status: 'queued' | 'sorting' | 'done' | 'failed'
   error: string | null
   fileName: string
+  tags: Tags
+  colours: string[]
+  createdAt: string
 }
 
 /** Talks to the gallery server; throws an Error worded for the user. */
@@ -64,7 +79,7 @@ export class ServerSource implements GallerySource {
   async list(): Promise<Listing> {
     const { images, categories, problem } = await api<{
       images: ServerImage[]
-      categories: { id: string; name: string }[]
+      categories: Room[]
       problem: Listing['problem']
     }>('/gallery')
     const names = new Map(categories.map((c) => [c.id, c.name]))
@@ -78,7 +93,13 @@ export class ServerSource implements GallerySource {
         width: i.width,
         height: i.height,
         accent: i.accent,
+        roomId: i.category,
+        sorted: !pending(i),
+        tags: i.tags,
+        colours: i.colours,
+        added: i.createdAt,
       })),
+      rooms: categories.map(({ id, name, count }) => ({ id, name, count })),
       unsorted: images.filter(pending).length,
       failed: images.filter((i) => i.status === 'failed').map((i) => ({ id: i.id, name: i.fileName, reason: i.error ?? 'Could not be sorted.' })),
       problem,
@@ -108,18 +129,29 @@ export class ServerSource implements GallerySource {
   }
 }
 
+const DEMO: Room[] = [
+  { id: 'living-room', name: 'Living room', count: 4 },
+  { id: 'bedroom', name: 'Bedroom', count: 4 },
+  { id: 'shelves', name: 'Shelves', count: 4 },
+]
+
 /** Drawn stand-ins for `?demo`: no server and no private photos needed. */
 export class PlaceholderSource implements GallerySource {
   async list() {
     const items = Array.from({ length: 12 }, (_, i) => ({
       id: String(i),
       title: `Sample ${i + 1}`,
-      category: 'Misc',
+      category: DEMO[i % 3].name,
+      roomId: DEMO[i % 3].id,
+      sorted: true,
+      tags: { style: ['drawn'], materials: ['pixels'], objects: ['sofa', 'wall'] },
+      colours: ['#d8d0c4', '#3a332e'],
+      added: '2026-01-01T00:00:00Z',
       width: i % 3 === 2 ? 1440 : 900,
       height: i % 3 === 2 ? 960 : 1200,
       accent: `#${['8a5a44', '4f6b73', '7d7a5b', '6c5376'][i % 4]}`,
     }))
-    return { items, unsorted: 0, failed: [], problem: null }
+    return { items, rooms: DEMO, unsorted: 0, failed: [], problem: null }
   }
   watch() {
     return () => {}

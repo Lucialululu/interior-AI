@@ -12,6 +12,7 @@ import { Spine } from './spine/Spine'
 import { VertebraStudy } from './spine/VertebraStudy'
 import { config } from './scene.config'
 import { jumpTo, scroll, stepScroll } from '../state/scroll'
+import { stage } from '../flow/stage'
 import { motion, stepMotion } from '../state/motion'
 import { pointer } from '../state/pointer'
 import { useScrollInput } from '../state/useScrollInput'
@@ -22,7 +23,7 @@ const view = params.get('view') ?? 'spine'
 if (params.has('scroll')) jumpTo(Number(params.get('scroll')))
 
 // read by scripts/motion-shots.mjs
-if (import.meta.env.DEV) Object.assign(window, { __motion: { scroll, motion, pointer } })
+if (import.meta.env.DEV) Object.assign(window, { __motion: { scroll, motion, pointer, stage } })
 
 function ScrollDriver() {
   useFrame((_, dt) => {
@@ -46,8 +47,11 @@ function CameraRig() {
     const t = clock.elapsedTime
     const dx = motion.pointerX * m.parallaxX + (Math.sin(t * 0.23) + 0.5 * Math.sin(t * 0.41 + 1.7)) * m.drift
     const dy = motion.pointerY * m.parallaxY + (Math.sin(t * 0.19 + 0.8) + 0.5 * Math.sin(t * 0.37)) * m.drift * 0.7
-    camera.position.set(x + dx * a, y + dy * a, z * fit + Math.abs(motion.flex) * m.dolly * a)
-    camera.lookAt(config.camera.lookAt[0], config.camera.lookAt[1], config.camera.lookAt[2])
+    const px = x + stage.pan
+    // opening a picture flies toward the spine
+    const near = stage.distance * (1 - 0.3 * stage.open * a)
+    camera.position.set(px + dx * a, y + dy * a, (z * fit + Math.abs(motion.flex) * m.dolly * a) * near)
+    camera.lookAt(config.camera.lookAt[0] + stage.pan, config.camera.lookAt[1], config.camera.lookAt[2])
     camera.rotateZ(motion.flex * m.roll * a)
   }, -5)
   return null

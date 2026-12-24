@@ -1,5 +1,8 @@
 import * as THREE from 'three'
 
+/** The scene without cards, with a blur chain; also used to soften it behind an open picture. */
+export const sceneUniform: { value: THREE.Texture | null } = { value: null }
+
 /**
  * One copy of the scene as it looks before any card is drawn, at half size
  * with a blur chain (mipmaps), shared by every card for refraction. Much
@@ -8,7 +11,7 @@ import * as THREE from 'three'
 export class SceneCopy {
   private full: THREE.WebGLRenderTarget | null = null
   private half: THREE.WebGLRenderTarget | null = null
-  readonly uniform: { value: THREE.Texture | null } = { value: null }
+  readonly uniform = sceneUniform
 
   /** Call from onBeforeRender of something drawn after the spine and before the cards. */
   capture(renderer: THREE.WebGLRenderer) {
