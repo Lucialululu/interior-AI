@@ -35,3 +35,6 @@ backups/
 
 # Local Claude Code settings
 .claude/settings.local.json
+
+# Personal planning notes
+/BRIEF.md
