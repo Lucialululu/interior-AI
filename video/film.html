@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Interior film</title>
+<style>
+@font-face { font-family: 'Interior Mono'; src: url(/fonts/InteriorMono.woff2) format('woff2'); }
+* { box-sizing: border-box; margin: 0; }
+html, body { width: 1920px; height: 1080px; overflow: hidden; background: #0a1117; color: #f1ecec; font-family: 'Interior Mono'; font-synthesis: none; -webkit-font-smoothing: antialiased; }
+.scene { position: absolute; inset: 0; overflow: hidden; }
+#cam { position: absolute; left: 0; top: 0; width: 1280px; height: 720px; transform-origin: 0 0; }
+iframe { border: 0; display: block; background: #0a1117; }
+#app { width: 1280px; height: 720px; }
+.held { position: absolute; left: 0; top: 0; width: 236px; border-radius: 12px; box-shadow: 0 18px 40px rgb(0 0 0 / .5), 0 0 0 1px rgb(169 220 217 / .55); visibility: hidden; }
+#phones { visibility: hidden; background: radial-gradient(1300px 900px at 100% 0, #2f4454, transparent), radial-gradient(1200px 900px at 0 100%, #4b2f37, transparent), #0a1117; }
+.phone { position: absolute; padding: 12px; background: #05090c; border-radius: 64px; box-shadow: 0 60px 90px rgb(0 0 0 / .55), 0 0 0 1.5px #56836a, 0 0 60px rgb(111 181 179 / .16); }
+.phone div { border-radius: 52px; overflow: hidden; width: 400px; height: 846px; }
+.phone iframe { width: 400px; height: 846px; }
+.say { position: absolute; display: flex; white-space: pre; text-transform: uppercase; color: #eef0fb; line-height: 1.12; text-shadow: 0 0 38px rgb(169 220 217 / .4), 0 2px 30px rgb(10 17 23 / .9); visibility: hidden; }
+.say span { display: inline-block; }
+.scrim { position: absolute; inset: 0; background: radial-gradient(60% 46% at 50% 50%, rgb(10 17 23 / .82), rgb(10 17 23 / .5) 55%, transparent); opacity: 0; }
+/* nothing but the site itself may catch the mouse */
+#phones, #says, #scrim, #dark, #hand { pointer-events: none; }
+#dark { position: absolute; inset: 0; background: #0a1117; opacity: 0; }
+</style></head>
+<body>
+<div class="scene" id="site"><div id="cam"><iframe id="app" name="app" src="/?demo&quality=0"></iframe><div id="hand"></div></div></div>
+<div class="scene" id="phones">
+  <div class="phone" id="pa"><div><iframe id="fa" name="phone" src="/gallery?demo&quality=0"></iframe></div></div>
+  <div class="phone" id="pb"><div><iframe id="fb" name="phone" src="/gallery/all/1?demo&quality=0"></iframe></div></div>
+</div>
+<div class="scrim" id="scrim"></div>
+<div id="says"></div>
+<div id="dark"></div>
+<script type="module" src="/film/film.js"></script>
+</body></html>
